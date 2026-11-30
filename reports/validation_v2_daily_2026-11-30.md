@@ -1,6 +1,6 @@
 # Validation Engine · Daily Report · 2026-11-30
 
-_Generated 2026-11-30T08:53:34.722999+00:00Z · code_sha `5c0638845921`_
+_Generated 2026-11-30T10:18:33.854481+00:00Z · code_sha `86ea18f889a1`_
 
 ## Portfolio
 
@@ -21,22 +21,23 @@ _insufficient closed trades for drift analysis_
 ## Opportunity Cost
 
 - Window: last **30 days**
-- Tickers in window: 32
-- Missed edges: **9**
-- Total missed expectancy: **+6525.35%**
-- Avg missed expectancy per ticker: **+725.04%**
+- Tickers in window: 20
+- Missed edges: **17**
+- Total missed expectancy: **+15642.90%**
+- Avg missed expectancy per ticker: **+920.17%**
 
 | Ticker | n | win_rate | expectancy |
 |--------|--:|--------:|-----------:|
-| PVRINOX | 1 | 1.0 | 22.408 |
-| LAURUSLABS | 2 | 1.0 | 11.186499999999999 |
-| KOTAKBANK | 1 | 1.0 | 11.096 |
-| ZYDUSLIFE | 1 | 1.0 | 7.392 |
-| SONACOMS | 2 | 1.0 | 4.6845 |
-| GLAND | 2 | 1.0 | 3.859 |
-| ADANIPORTS | 1 | 1.0 | 3.445 |
-| SUNTV | 1 | 1.0 | 0.787 |
-| AUROPHARMA | 2 | 1.0 | 0.39549999999999996 |
+| PNB | 1 | 1.0 | 21.121 |
+| ICICIBANK | 1 | 1.0 | 20.424 |
+| UNIONBANK | 1 | 1.0 | 14.493 |
+| GLAND | 1 | 1.0 | 12.288 |
+| KOTAKBANK | 1 | 1.0 | 11.194 |
+| PVRINOX | 1 | 1.0 | 9.79 |
+| FEDERALBNK | 1 | 1.0 | 9.56 |
+| LAURUSLABS | 1 | 1.0 | 9.519 |
+| INDHOTEL | 1 | 1.0 | 9.281 |
+| BHARTIARTL | 1 | 1.0 | 8.69 |
 
 ## Governance
 

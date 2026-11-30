@@ -1,12 +1,12 @@
 ════════════════════════════════════════════════════════════
 AEGIS DAILY RUN CERTIFICATION
-Run: AEGIS-2026-11-30-INDIA-0853
+Run: AEGIS-2026-11-30-INDIA-1018
 Requested ASOF: 2026-11-30   ·   trigger: ci
 ════════════════════════════════════════════════════════════
 
 DATA_READY
   feature_snapshot           asof 2026-11-30 · age 0 
-  price_bars                 asof 2026-11-27 · age 3 · median 2026-11-27 · 225/228 names (universe) 
+  price_bars                 asof 2026-11-30 · age 0 · median 2026-11-30 · 225/228 names (universe) 
     no bars at all           3 · LTIM, PEL, TATAMOTORS 
     behind leading bar       1 · MM(2026-11-25) 
   universe                   228              
@@ -17,7 +17,7 @@ DATA_READY
   bonds                      asof 2026-11-30 · age 0 
   sector_rotation            asof 2026-11-30 · age 0 
   fii_dii                    asof 2026-09-08 · age 83 
-                                              → PASS   (1.19s)
+                                              → PASS   (1.56s)
 
 INTERMARKET
   S&P 500                    2026-11-27       ✓ critical
@@ -27,8 +27,8 @@ INTERMARKET
   US 10Y                     2026-11-27       ✓ critical
   Oil (Brent/WTI)            2026-11-30       ✓ critical
   Gold                       2026-11-30       ✓
-  India VIX                  2026-11-27       ✓ critical
-  Nifty Bank                 2026-11-27       ✓
+  India VIX                  2026-11-30       ✓ critical
+  Nifty Bank                 2026-11-30       ✓
   Commodities                2026-11-30       ✓
   Currencies                 2026-11-30       ✓
   Bonds / yields             2026-11-30       ✓
@@ -61,39 +61,39 @@ DECISION_READY
   terminal dispositions      228              
   orphans                    0                
   defect tickers             0                
-                                              → PASS   (0.04s)
+                                              → PASS   (0.05s)
 
 LIFECYCLE_READY
-  current_total              49               
-  new                        3                
-  active_plus                46               
+  current_total              51               
+  new                        4                
+  active_plus                47               
   active                     0                
-  exit_history_total         184              
+  exit_history_total         183              
   stop_breached              0                
                                               → PASS   (0.00s)
 
 FIELDS_COMPLETE
-  rows checked               49               
-  required gaps              158              
+  rows checked               51               
+  required gaps              165              
   expected gaps              0                
-  exit sector populated      184 / 184        
-    stop distance checked    38 of 49 rows have a stop 
-                                              → BLOCK   (0.11s)
+  exit sector populated      183 / 183        
+    stop distance checked    39 of 51 rows have a stop 
+                                              → BLOCK   (0.15s)
     ✗ REQUIRED_FIELD_MISSING
-      an actionable row cannot ship without these · Current Market Cap missing on 49 row(s): ABBOTINDIA, ADANIPOWER, AIAENG, ANGELONE, APOLLOTYRE; Market Cap As-of missing on 49 row(s): ABBOTINDIA, ADANIPOWER, AIAENG, ANGELONE, APOLLOTYRE; Size missing on 49 row(s): ABBOTINDIA, ADANIPOWER, AIAENG, ANGELONE, APOLLOTYRE; Stop missing on 11 row(s): ANGELONE, COALINDIA, DEEPAKNTR, EMAMILTD, HINDZINC
+      an actionable row cannot ship without these · Current Market Cap missing on 51 row(s): ABBOTINDIA, AIAENG, ANGELONE, APOLLOTYRE, AUBANK; Market Cap As-of missing on 51 row(s): ABBOTINDIA, AIAENG, ANGELONE, APOLLOTYRE, AUBANK; Size missing on 51 row(s): ABBOTINDIA, AIAENG, ANGELONE, APOLLOTYRE, AUBANK; Stop missing on 12 row(s): ANGELONE, COALINDIA, DEEPAKNTR, EMAMILTD, HINDZINC
 
   downstream NOT RUN: PRICE_INTEGRITY, DELIVERY_READY
 
 ════════════════════════════════════════════════════════════
 RUNTIME
-  DATA_READY                 1.19s            
+  DATA_READY                 1.56s            
   INTERMARKET                0.01s            
   FEATURES_READY             0.01s            
   SCORES_READY               0.01s            
-  DECISION_READY             0.04s            
+  DECISION_READY             0.05s            
   LIFECYCLE_READY            0.00s            
-  FIELDS_COMPLETE            0.11s            
-  TOTAL                      1.37s            
+  FIELDS_COMPLETE            0.15s            
+  TOTAL                      1.79s            
 ════════════════════════════════════════════════════════════
 FINAL: ❌ BLOCKED
 FIRST FAILURE: REQUIRED_FIELD_MISSING  (FIELDS_COMPLETE)
