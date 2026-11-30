@@ -1,6 +1,6 @@
 # Adaptive Recommendation Engine · v1.4 → v2.0 · Migration Guide
 
-_Generated 2026-11-27T11:10:27.553039+00:00Z · code_sha `ab5bfd29b55d`_
+_Generated 2026-11-30T08:53:34.228528+00:00Z · code_sha `5c0638845921`_
 
 ## Summary
 

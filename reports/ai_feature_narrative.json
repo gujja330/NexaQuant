@@ -2,16 +2,16 @@
   "engine": "ai_feature_narrative",
   "version": "v1.0",
   "market": "india",
-  "run_utc": "2026-11-27T11:09:45+00:00",
-  "asof": "2026-11-27",
+  "run_utc": "2026-11-30T08:53:05+00:00",
+  "asof": "2026-11-30",
   "agents": {
     "anomaly": {
       "agent": "feature_anomaly",
       "version": "v1.0",
       "market": "india",
-      "asof": "2026-11-27",
+      "asof": "2026-11-30",
       "headline": "32 feature outlier(s) flagged (top 10 shown).",
-      "narrative": "32 data points across the universe carry |z|>5 vs their column mean.\n\n  \u00b7 BAJAJHLDNG.NS: fund_profit_margin = 9.48607 (z=14.45)\n  \u00b7 MRF.NS: sma_200 = 130716.125 (z=13.1)\n  \u00b7 MRF.NS: close = 128000.0 (z=12.86)\n  \u00b7 MRF.NS: sma_50 = 123769.4 (z=12.79)\n  \u00b7 MRF.NS: sma_20 = 125210.75 (z=12.78)\n  \u00b7 MFSL.NS: fund_earnings_growth = 18.605 (z=11.18)\n  \u00b7 ABBOTINDIA.NS: ca_last_dividend_amount = 656.0 (z=11.07)\n  \u00b7 YESBANK.NS: volume = 108994949.0 (z=11.04)\n  \u00b7 MRF.NS: macd = 1769.6624 (z=9.89)\n  \u00b7 INDIGO.NS: fund_quality_score = -4.9748924240720385 (z=9.85)\n\nHigh z-scores are not necessarily wrong (a real 52-week high can be a legitimate extreme), but they warrant a look before downstream engines act on them.",
+      "narrative": "32 data points across the universe carry |z|>5 vs their column mean.\n\n  \u00b7 BAJAJHLDNG.NS: fund_profit_margin = 9.48607 (z=14.45)\n  \u00b7 MRF.NS: sma_200 = 130716.125 (z=13.1)\n  \u00b7 MRF.NS: close = 128000.0 (z=12.86)\n  \u00b7 MRF.NS: sma_50 = 123769.4 (z=12.79)\n  \u00b7 MRF.NS: sma_20 = 125210.75 (z=12.78)\n  \u00b7 MFSL.NS: fund_earnings_growth = 18.605 (z=11.18)\n  \u00b7 ABBOTINDIA.NS: ca_last_dividend_amount = 656.0 (z=11.07)\n  \u00b7 YESBANK.NS: volume = 108994949.0 (z=11.04)\n  \u00b7 MRF.NS: macd = 1769.6624 (z=9.89)\n  \u00b7 INDIGO.NS: fund_quality_score = -4.940071777354639 (z=9.81)\n\nHigh z-scores are not necessarily wrong (a real 52-week high can be a legitimate extreme), but they warrant a look before downstream engines act on them.",
       "findings": [
         {
           "ticker": "BAJAJHLDNG.NS",
@@ -70,8 +70,8 @@
         {
           "ticker": "INDIGO.NS",
           "feature": "fund_quality_score",
-          "value": -4.9748924240720385,
-          "z": 9.85
+          "value": -4.940071777354639,
+          "z": 9.81
         }
       ],
       "evidence": {
@@ -91,9 +91,9 @@
       "agent": "feature_quality",
       "version": "v1.0",
       "market": "india",
-      "asof": "2026-11-27",
+      "asof": "2026-11-30",
       "headline": "Feature Store quality PASS \u00b7 228 rows \u00b7 76 features.",
-      "narrative": "Feature Store quality PASS \u00b7 228 rows \u00b7 76 features.\n\nCategory coverage:\n  \u00b7 news               avg coverage 14.7%\n  \u00b7 earnings           avg coverage 22.6%\n  \u00b7 institutional      avg coverage 28.6%\n  \u00b7 corporate_action   avg coverage 49.1%\n  \u00b7 sector             avg coverage 52.6%\n  \u00b7 fundamental        avg coverage 83.5%\n  \u00b7 historical         avg coverage 86.8%\n  \u00b7 technical          avg coverage 98.7%\n  \u00b7 identity           avg coverage 100.0%\n  \u00b7 macro              avg coverage 100.0%\n  \u00b7 market_intel       avg coverage 100.0%\n\nStrongest category is 'identity' at 100.0% coverage \u2014 solid.\n\nWeakest category is 'news' at 14.7% coverage \u2014 downstream engines relying on this category should degrade gracefully.\n\n14 feature column(s) show |z|>8 extremes \u2014 see the Feature Anomaly agent for detail.",
+      "narrative": "Feature Store quality PASS \u00b7 228 rows \u00b7 76 features.\n\nCategory coverage:\n  \u00b7 news               avg coverage 14.7%\n  \u00b7 earnings           avg coverage 22.6%\n  \u00b7 institutional      avg coverage 28.6%\n  \u00b7 corporate_action   avg coverage 49.3%\n  \u00b7 sector             avg coverage 52.6%\n  \u00b7 fundamental        avg coverage 83.5%\n  \u00b7 historical         avg coverage 86.8%\n  \u00b7 technical          avg coverage 98.7%\n  \u00b7 identity           avg coverage 100.0%\n  \u00b7 macro              avg coverage 100.0%\n  \u00b7 market_intel       avg coverage 100.0%\n\nStrongest category is 'identity' at 100.0% coverage \u2014 solid.\n\nWeakest category is 'news' at 14.7% coverage \u2014 downstream engines relying on this category should degrade gracefully.\n\n14 feature column(s) show |z|>8 extremes \u2014 see the Feature Anomaly agent for detail.",
       "findings": [
         {
           "category": "identity",
@@ -129,7 +129,7 @@
         },
         {
           "category": "corporate_action",
-          "coverage": 0.4912
+          "coverage": 0.4934
         },
         {
           "category": "market_intel",
@@ -142,7 +142,7 @@
       ],
       "evidence": {
         "verdict": "PASS",
-        "null_pct_overall": 0.2413,
+        "null_pct_overall": 0.2412,
         "n_rows": 228,
         "n_features": 76,
         "n_outliers": 14
@@ -158,9 +158,9 @@
       "agent": "feature_importance",
       "version": "v1.0",
       "market": "india",
-      "asof": "2026-11-27",
+      "asof": "2026-11-30",
       "headline": "Top 15 most differentiating features by dispersion (categories: technical=11, fundamental=2, corporate_action=2)",
-      "narrative": "Top 15 most differentiating features by dispersion (categories: technical=11, fundamental=2, corporate_action=2)\n\n  \u00b7 volume                         score=2799.7350  cv=2.234  iqr=3509055.0000\n  \u00b7 sma_200                        score=79.6771  cv=3.286  iqr=1931.7995\n  \u00b7 sma_20                         score=79.4505  cv=3.219  iqr=1960.9300\n  \u00b7 close                          score=79.1699  cv=3.216  iqr=1949.0500\n  \u00b7 sma_50                         score=78.2324  cv=3.221  iqr=1900.3200\n  \u00b7 macd                           score=14.4722  cv=5.774  iqr=36.2741\n  \u00b7 macd_signal                    score=13.9369  cv=6.059  iqr=32.0573\n  \u00b7 fund_debt_to_equity            score=12.2600  cv=2.138  iqr=70.3040\n  \u00b7 return_60d_pct                 score=10.5276  cv=7.097  iqr=15.6163\n  \u00b7 return_10d_pct                 score=9.3296  cv=14.116  iqr=6.1661\n  \u00b7 macd_hist                      score=7.4224  cv=6.840  iqr=8.0541\n  \u00b7 ca_days_since_last_split       score=7.4135  cv=0.309  iqr=178.0000\n  \u00b7 ca_days_since_last_dividend    score=7.2947  cv=0.578  iqr=92.0000\n  \u00b7 fund_trailing_pe               score=6.1736  cv=1.143  iqr=33.3504\n  \u00b7 return_5d_pct                  score=5.9988  cv=9.259  iqr=3.8863\n\nDispersion tells us where the universe DIFFERS in this snapshot \u2014 high dispersion means the feature carries information downstream engines can act on. This is NOT outcome-based importance (that comes from the Learning Engine).",
+      "narrative": "Top 15 most differentiating features by dispersion (categories: technical=11, fundamental=2, corporate_action=2)\n\n  \u00b7 volume                         score=2799.7350  cv=2.234  iqr=3509055.0000\n  \u00b7 sma_200                        score=79.6771  cv=3.286  iqr=1931.7995\n  \u00b7 sma_20                         score=79.4505  cv=3.219  iqr=1960.9300\n  \u00b7 close                          score=79.1699  cv=3.216  iqr=1949.0500\n  \u00b7 sma_50                         score=78.2324  cv=3.221  iqr=1900.3200\n  \u00b7 macd                           score=14.4722  cv=5.774  iqr=36.2741\n  \u00b7 macd_signal                    score=13.9369  cv=6.059  iqr=32.0573\n  \u00b7 fund_debt_to_equity            score=12.2600  cv=2.138  iqr=70.3040\n  \u00b7 return_60d_pct                 score=10.5276  cv=7.097  iqr=15.6163\n  \u00b7 return_10d_pct                 score=9.3296  cv=14.116  iqr=6.1661\n  \u00b7 ca_days_since_last_split       score=8.4593  cv=0.428  iqr=167.2500\n  \u00b7 macd_hist                      score=7.4224  cv=6.840  iqr=8.0541\n  \u00b7 ca_days_since_last_dividend    score=7.1958  cv=0.563  iqr=92.0000\n  \u00b7 fund_trailing_pe               score=6.2984  cv=1.145  iqr=34.6450\n  \u00b7 return_5d_pct                  score=5.9988  cv=9.259  iqr=3.8863\n\nDispersion tells us where the universe DIFFERS in this snapshot \u2014 high dispersion means the feature carries information downstream engines can act on. This is NOT outcome-based importance (that comes from the Learning Engine).",
       "findings": [
         {
           "feature": "volume",
@@ -243,6 +243,14 @@
           "n_non_null": 225
         },
         {
+          "feature": "ca_days_since_last_split",
+          "std": 131.93332,
+          "iqr": 167.25,
+          "cv": 0.42786,
+          "score": 8.45928,
+          "n_non_null": 14
+        },
+        {
           "feature": "macd_hist",
           "std": 34.84144,
           "iqr": 8.0541,
@@ -251,27 +259,19 @@
           "n_non_null": 225
         },
         {
-          "feature": "ca_days_since_last_split",
-          "std": 101.60582,
-          "iqr": 178.0,
-          "cv": 0.30876,
-          "score": 7.41345,
-          "n_non_null": 13
-        },
-        {
           "feature": "ca_days_since_last_dividend",
           "std": 62.69481,
           "iqr": 92.0,
-          "cv": 0.5784,
-          "score": 7.29472,
+          "cv": 0.56282,
+          "score": 7.19582,
           "n_non_null": 211
         },
         {
           "feature": "fund_trailing_pe",
-          "std": 49.46177,
-          "iqr": 33.35037,
-          "cv": 1.14281,
-          "score": 6.17359,
+          "std": 50.03913,
+          "iqr": 34.64501,
+          "cv": 1.14506,
+          "score": 6.29845,
           "n_non_null": 220
         },
         {
@@ -304,7 +304,7 @@
       "agent": "feature_conflict",
       "version": "v1.0",
       "market": "india",
-      "asof": "2026-11-27",
+      "asof": "2026-11-30",
       "headline": "124 conflict signal(s) across 119 tickers.",
       "narrative": "124 conflict signal(s) across 119 tickers.\n\n  \u00b7 APOLLOHOSP.NS: 2 conflicts\n  \u00b7 DLF.NS: 2 conflicts\n  \u00b7 IDFCFIRSTB.NS: 2 conflicts\n  \u00b7 MCX.NS: 2 conflicts\n  \u00b7 OFSS.NS: 2 conflicts\n  \u00b7 ABCAPITAL.NS: 1 conflict\n  \u00b7 ACC.NS: 1 conflict\n  \u00b7 ADANIPOWER.NS: 1 conflict\n  \u00b7 AMBER.NS: 1 conflict\n  \u00b7 AMBUJACEM.NS: 1 conflict\n\nA conflict is not a verdict \u2014 it's a signal that the picture is mixed and the downstream engine should weigh the evidence rather than take any single dimension at face value.",
       "findings": [
@@ -313,7 +313,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 15.9203,
-          "quality_score": -0.2793932639097681,
+          "quality_score": -0.2797995170246506,
           "news_sentiment": 0.125,
           "return_5d_pct": -1.0849,
           "rsi_14": 58.562
@@ -323,7 +323,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 8.8425,
-          "quality_score": -0.10005370380086805,
+          "quality_score": -0.10111089655770837,
           "news_sentiment": NaN,
           "return_5d_pct": -0.3506,
           "rsi_14": 55.064
@@ -333,7 +333,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 10.7066,
-          "quality_score": 0.32020711607179414,
+          "quality_score": 0.3206560343119537,
           "news_sentiment": 0.25,
           "return_5d_pct": -0.5186,
           "rsi_14": 50.369
@@ -343,7 +343,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 10.3162,
-          "quality_score": -2.0805694055777453,
+          "quality_score": -2.0504582235949362,
           "news_sentiment": NaN,
           "return_5d_pct": 1.0299,
           "rsi_14": 54.932
@@ -353,7 +353,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 8.1392,
-          "quality_score": -0.12046101366310319,
+          "quality_score": -0.12150904093749426,
           "news_sentiment": NaN,
           "return_5d_pct": -1.7718,
           "rsi_14": 48.44
@@ -363,7 +363,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 29.767,
-          "quality_score": 0.06507149268989378,
+          "quality_score": 0.06050338551089813,
           "news_sentiment": NaN,
           "return_5d_pct": 11.8881,
           "rsi_14": 72.383
@@ -373,7 +373,7 @@
           "conflict": "oversold_extended",
           "description": "oversold (RSI<25) AND deep drawdown (<-20%)",
           "return_20d_pct": -30.9469,
-          "quality_score": 0.10898949413372956,
+          "quality_score": 0.09951471611955605,
           "news_sentiment": NaN,
           "return_5d_pct": -30.6742,
           "rsi_14": 16.128
@@ -383,7 +383,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 15.6688,
-          "quality_score": -0.1570256122581317,
+          "quality_score": -0.14841518344726112,
           "news_sentiment": 0.25,
           "return_5d_pct": 4.4812,
           "rsi_14": 80.947
@@ -393,7 +393,7 @@
           "conflict": "overbought_extended",
           "description": "overbought (RSI>75) AND far above 52W high (>0)",
           "return_20d_pct": 15.6688,
-          "quality_score": -0.1570256122581317,
+          "quality_score": -0.14841518344726112,
           "news_sentiment": 0.25,
           "return_5d_pct": 4.4812,
           "rsi_14": 80.947
@@ -403,7 +403,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 11.5606,
-          "quality_score": 0.08787902797101287,
+          "quality_score": 0.08743067066434736,
           "news_sentiment": NaN,
           "return_5d_pct": 2.6256,
           "rsi_14": 53.399
@@ -413,7 +413,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 12.3852,
-          "quality_score": -0.05996726213735113,
+          "quality_score": -0.0649743725103239,
           "news_sentiment": NaN,
           "return_5d_pct": -2.5061,
           "rsi_14": 50.193
@@ -423,7 +423,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 13.8555,
-          "quality_score": 0.151740054257855,
+          "quality_score": 0.15202077595295171,
           "news_sentiment": NaN,
           "return_5d_pct": 0.5308,
           "rsi_14": 61.073
@@ -433,7 +433,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 10.2375,
-          "quality_score": 0.07554249019589102,
+          "quality_score": 0.07570837603990378,
           "news_sentiment": 0.25,
           "return_5d_pct": -0.4168,
           "rsi_14": 57.397
@@ -443,7 +443,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 14.2656,
-          "quality_score": 0.21986004693100103,
+          "quality_score": 0.2187057887676059,
           "news_sentiment": NaN,
           "return_5d_pct": 0.6931,
           "rsi_14": 66.755
@@ -453,7 +453,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 11.9995,
-          "quality_score": -0.16537932721400186,
+          "quality_score": -0.16699447941715637,
           "news_sentiment": NaN,
           "return_5d_pct": -1.7535,
           "rsi_14": 53.898
@@ -463,7 +463,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 8.3711,
-          "quality_score": 3.0182672024264514,
+          "quality_score": 3.0148194958331858,
           "news_sentiment": NaN,
           "return_5d_pct": 3.9897,
           "rsi_14": 69.791
@@ -473,7 +473,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 18.8511,
-          "quality_score": -0.12759749395549944,
+          "quality_score": -0.12771075989386174,
           "news_sentiment": NaN,
           "return_5d_pct": -1.59,
           "rsi_14": 54.099
@@ -483,7 +483,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 11.2446,
-          "quality_score": -7.005846641668552e-06,
+          "quality_score": -0.0021644681733161233,
           "news_sentiment": NaN,
           "return_5d_pct": 1.5269,
           "rsi_14": 44.257
@@ -493,7 +493,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 8.2799,
-          "quality_score": 0.05806778712239744,
+          "quality_score": 0.06375552967923644,
           "news_sentiment": NaN,
           "return_5d_pct": 5.3415,
           "rsi_14": 47.585
@@ -503,7 +503,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 9.5943,
-          "quality_score": 0.6027234410272098,
+          "quality_score": 0.6027292936877572,
           "news_sentiment": NaN,
           "return_5d_pct": -4.7712,
           "rsi_14": 56.787
@@ -513,7 +513,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 18.5476,
-          "quality_score": 0.21040735997250332,
+          "quality_score": 0.20946544404413694,
           "news_sentiment": NaN,
           "return_5d_pct": -2.1081,
           "rsi_14": 70.743
@@ -523,7 +523,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 11.9287,
-          "quality_score": 0.042929880184833236,
+          "quality_score": 0.039215062222737775,
           "news_sentiment": NaN,
           "return_5d_pct": 2.8754,
           "rsi_14": 62.246
@@ -533,7 +533,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 13.1399,
-          "quality_score": -0.1815207416166633,
+          "quality_score": -0.18463159133393395,
           "news_sentiment": NaN,
           "return_5d_pct": -0.7039,
           "rsi_14": 68.38
@@ -543,7 +543,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 12.008,
-          "quality_score": 0.06897912020529422,
+          "quality_score": 0.06960061903012482,
           "news_sentiment": NaN,
           "return_5d_pct": 3.808,
           "rsi_14": 53.34
@@ -553,7 +553,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 13.8824,
-          "quality_score": 0.1360030014839244,
+          "quality_score": 0.13355965640260936,
           "news_sentiment": 0.125,
           "return_5d_pct": 5.4277,
           "rsi_14": 58.509
@@ -563,7 +563,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 9.6377,
-          "quality_score": 0.20556168239035924,
+          "quality_score": 0.2078839320094771,
           "news_sentiment": NaN,
           "return_5d_pct": 3.2942,
           "rsi_14": 57.038
@@ -573,7 +573,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 11.9355,
-          "quality_score": 0.2896871999409564,
+          "quality_score": 0.28895571369229794,
           "news_sentiment": NaN,
           "return_5d_pct": -3.1541,
           "rsi_14": 67.522
@@ -583,7 +583,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 18.3514,
-          "quality_score": -0.038489902260951094,
+          "quality_score": -0.04332125149473106,
           "news_sentiment": NaN,
           "return_5d_pct": 2.1082,
           "rsi_14": 70.464
@@ -593,7 +593,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 21.0777,
-          "quality_score": -0.3768894439826496,
+          "quality_score": -0.37742385474767065,
           "news_sentiment": NaN,
           "return_5d_pct": -3.6312,
           "rsi_14": 55.08
@@ -603,7 +603,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 8.1049,
-          "quality_score": -0.32501081709781743,
+          "quality_score": -0.3265989295726173,
           "news_sentiment": NaN,
           "return_5d_pct": -3.2315,
           "rsi_14": 40.908
@@ -613,7 +613,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 10.8953,
-          "quality_score": 0.3677568942849478,
+          "quality_score": 0.3615562460475679,
           "news_sentiment": NaN,
           "return_5d_pct": -0.1579,
           "rsi_14": 63.099
@@ -623,7 +623,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 12.0398,
-          "quality_score": -0.06527619106869044,
+          "quality_score": -0.06693259016902707,
           "news_sentiment": NaN,
           "return_5d_pct": 0.2353,
           "rsi_14": 57.302
@@ -633,7 +633,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 14.4461,
-          "quality_score": 0.03547779558570171,
+          "quality_score": 0.03783990746718202,
           "news_sentiment": NaN,
           "return_5d_pct": 4.9987,
           "rsi_14": 63.748
@@ -643,7 +643,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 19.5049,
-          "quality_score": -0.724311293369017,
+          "quality_score": -0.7298958868601935,
           "news_sentiment": NaN,
           "return_5d_pct": 0.6474,
           "rsi_14": 64.396
@@ -653,7 +653,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 17.4084,
-          "quality_score": -0.038815066317250534,
+          "quality_score": -0.0366286129538159,
           "news_sentiment": NaN,
           "return_5d_pct": 0.7206,
           "rsi_14": 60.306
@@ -663,7 +663,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 20.1178,
-          "quality_score": 0.12846538082587675,
+          "quality_score": 0.1303860538467996,
           "news_sentiment": NaN,
           "return_5d_pct": 5.0884,
           "rsi_14": 84.341
@@ -673,7 +673,7 @@
           "conflict": "overbought_extended",
           "description": "overbought (RSI>75) AND far above 52W high (>0)",
           "return_20d_pct": 20.1178,
-          "quality_score": 0.12846538082587675,
+          "quality_score": 0.1303860538467996,
           "news_sentiment": NaN,
           "return_5d_pct": 5.0884,
           "rsi_14": 84.341
@@ -683,7 +683,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 12.6153,
-          "quality_score": -0.2292252979393843,
+          "quality_score": -0.23222445291809782,
           "news_sentiment": NaN,
           "return_5d_pct": 1.0097,
           "rsi_14": 63.473
@@ -693,7 +693,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 11.152,
-          "quality_score": 0.11444792579395764,
+          "quality_score": 0.11459761708136262,
           "news_sentiment": NaN,
           "return_5d_pct": -0.3734,
           "rsi_14": 58.354
@@ -703,7 +703,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 12.2443,
-          "quality_score": 0.17383100977179952,
+          "quality_score": 0.1716900850742249,
           "news_sentiment": NaN,
           "return_5d_pct": -1.6497,
           "rsi_14": 66.624
@@ -713,7 +713,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 13.1877,
-          "quality_score": 0.047045158706857465,
+          "quality_score": 0.049888602522560666,
           "news_sentiment": NaN,
           "return_5d_pct": -0.4614,
           "rsi_14": 59.679
@@ -723,7 +723,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 11.7228,
-          "quality_score": -0.16397903024172442,
+          "quality_score": -0.15477477382113533,
           "news_sentiment": NaN,
           "return_5d_pct": 4.4636,
           "rsi_14": 58.798
@@ -733,7 +733,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 11.1846,
-          "quality_score": 0.28998979501557476,
+          "quality_score": 0.2898764168581222,
           "news_sentiment": NaN,
           "return_5d_pct": -3.0906,
           "rsi_14": 49.015
@@ -743,7 +743,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 14.0899,
-          "quality_score": 0.037848672119864146,
+          "quality_score": 0.0288544918360291,
           "news_sentiment": 0.375,
           "return_5d_pct": 2.3845,
           "rsi_14": 63.054
@@ -753,7 +753,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 23.5089,
-          "quality_score": -0.16673012850849445,
+          "quality_score": -0.15979483835894082,
           "news_sentiment": 0.25,
           "return_5d_pct": 7.795,
           "rsi_14": 84.209
@@ -763,7 +763,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 11.278,
-          "quality_score": 0.6144543771204104,
+          "quality_score": 0.6141970273530429,
           "news_sentiment": NaN,
           "return_5d_pct": -3.9574,
           "rsi_14": 50.973
@@ -773,7 +773,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 11.0587,
-          "quality_score": -0.07043793640742584,
+          "quality_score": -0.07021193612364109,
           "news_sentiment": NaN,
           "return_5d_pct": -0.8256,
           "rsi_14": 61.462
@@ -783,7 +783,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 11.2787,
-          "quality_score": -0.05719762432245735,
+          "quality_score": -0.062302824457737015,
           "news_sentiment": NaN,
           "return_5d_pct": -4.9356,
           "rsi_14": 63.615
@@ -793,7 +793,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 22.44,
-          "quality_score": -0.18291037480121883,
+          "quality_score": -0.18407825771079592,
           "news_sentiment": NaN,
           "return_5d_pct": 4.1488,
           "rsi_14": 63.474
@@ -803,7 +803,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 8.0403,
-          "quality_score": -0.17697893347257376,
+          "quality_score": -0.17842369673091724,
           "news_sentiment": 0.375,
           "return_5d_pct": 0.6086,
           "rsi_14": 39.591
@@ -813,7 +813,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 12.1099,
-          "quality_score": -0.01185970453762073,
+          "quality_score": -0.00965314080278073,
           "news_sentiment": NaN,
           "return_5d_pct": -4.5295,
           "rsi_14": 62.637
@@ -823,7 +823,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 26.2147,
-          "quality_score": 0.0998022811741856,
+          "quality_score": 0.09846390229151256,
           "news_sentiment": NaN,
           "return_5d_pct": 5.1711,
           "rsi_14": 75.972
@@ -833,7 +833,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 14.9878,
-          "quality_score": -0.16434287171079764,
+          "quality_score": -0.1686473396403101,
           "news_sentiment": NaN,
           "return_5d_pct": 2.126,
           "rsi_14": 65.229
@@ -843,7 +843,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 17.7858,
-          "quality_score": -0.008882675073133561,
+          "quality_score": -0.014478669615509273,
           "news_sentiment": NaN,
           "return_5d_pct": 2.8916,
           "rsi_14": 67.954
@@ -853,7 +853,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 8.5982,
-          "quality_score": 1.19791876139837,
+          "quality_score": 1.2005620796382115,
           "news_sentiment": NaN,
           "return_5d_pct": 4.0374,
           "rsi_14": 40.124
@@ -863,7 +863,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 16.2302,
-          "quality_score": 0.15960131572521266,
+          "quality_score": 0.1571568328963027,
           "news_sentiment": NaN,
           "return_5d_pct": -0.1942,
           "rsi_14": 67.575
@@ -873,7 +873,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 10.987,
-          "quality_score": 0.04654999717699838,
+          "quality_score": 0.04574153938105786,
           "news_sentiment": NaN,
           "return_5d_pct": 3.2609,
           "rsi_14": 76.123
@@ -883,7 +883,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 13.5922,
-          "quality_score": 0.010068790298565491,
+          "quality_score": 0.011783759461143498,
           "news_sentiment": NaN,
           "return_5d_pct": 2.6316,
           "rsi_14": 68.399
@@ -893,7 +893,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 19.4441,
-          "quality_score": 0.2519611650984089,
+          "quality_score": 0.2503354932820894,
           "news_sentiment": NaN,
           "return_5d_pct": 1.2954,
           "rsi_14": 80.667
@@ -903,7 +903,7 @@
           "conflict": "overbought_extended",
           "description": "overbought (RSI>75) AND far above 52W high (>0)",
           "return_20d_pct": 19.4441,
-          "quality_score": 0.2519611650984089,
+          "quality_score": 0.2503354932820894,
           "news_sentiment": NaN,
           "return_5d_pct": 1.2954,
           "rsi_14": 80.667
@@ -913,7 +913,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 8.6722,
-          "quality_score": 0.48187807420472023,
+          "quality_score": 0.48616960899034223,
           "news_sentiment": NaN,
           "return_5d_pct": -3.4813,
           "rsi_14": 47.907
@@ -923,7 +923,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 9.3763,
-          "quality_score": -0.08310223162833809,
+          "quality_score": -0.0782482222946292,
           "news_sentiment": NaN,
           "return_5d_pct": -0.5508,
           "rsi_14": 56.248
@@ -933,7 +933,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 11.1463,
-          "quality_score": 0.24897521864392153,
+          "quality_score": 0.2485948143629924,
           "news_sentiment": NaN,
           "return_5d_pct": -1.0324,
           "rsi_14": 64.257
@@ -943,7 +943,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 22.1637,
-          "quality_score": -4.9748924240720385,
+          "quality_score": -4.940071777354639,
           "news_sentiment": NaN,
           "return_5d_pct": 3.1832,
           "rsi_14": 60.868
@@ -953,7 +953,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 13.1991,
-          "quality_score": 0.005910334382314669,
+          "quality_score": 0.00908735976874206,
           "news_sentiment": NaN,
           "return_5d_pct": 4.7088,
           "rsi_14": 62.088
@@ -963,7 +963,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 10.8881,
-          "quality_score": 0.4180644016444112,
+          "quality_score": 0.41793377951997424,
           "news_sentiment": NaN,
           "return_5d_pct": -1.7308,
           "rsi_14": 47.623
@@ -973,7 +973,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 11.1937,
-          "quality_score": -0.3049198227553748,
+          "quality_score": -0.3043243489685607,
           "news_sentiment": NaN,
           "return_5d_pct": -1.3671,
           "rsi_14": 54.553
@@ -983,7 +983,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 19.6309,
-          "quality_score": 0.22742142748475389,
+          "quality_score": 0.2260020230745465,
           "news_sentiment": NaN,
           "return_5d_pct": 1.6514,
           "rsi_14": 75.89
@@ -993,7 +993,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 12.2804,
-          "quality_score": -0.1303515969300399,
+          "quality_score": -0.132172218433844,
           "news_sentiment": NaN,
           "return_5d_pct": 2.98,
           "rsi_14": 58.32
@@ -1003,7 +1003,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 31.8341,
-          "quality_score": -0.004822111384234311,
+          "quality_score": -0.00231979759199342,
           "news_sentiment": NaN,
           "return_5d_pct": 0.4493,
           "rsi_14": 65.273
@@ -1013,7 +1013,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 16.538,
-          "quality_score": -0.0056024293763689,
+          "quality_score": 0.0002088583105894215,
           "news_sentiment": NaN,
           "return_5d_pct": 6.2869,
           "rsi_14": 67.487
@@ -1023,7 +1023,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 13.0966,
-          "quality_score": 0.09704839592890296,
+          "quality_score": 0.09395769272737543,
           "news_sentiment": NaN,
           "return_5d_pct": 0.2004,
           "rsi_14": 71.185
@@ -1033,7 +1033,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 15.6233,
-          "quality_score": -0.33743018980042994,
+          "quality_score": -0.3308288938061211,
           "news_sentiment": 0.25,
           "return_5d_pct": 8.5377,
           "rsi_14": 66.126
@@ -1043,7 +1043,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 17.5198,
-          "quality_score": -0.22947579337682122,
+          "quality_score": -0.23018632763103564,
           "news_sentiment": NaN,
           "return_5d_pct": -2.8191,
           "rsi_14": 76.991
@@ -1053,7 +1053,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 23.5248,
-          "quality_score": 0.1185752256903495,
+          "quality_score": 0.11281535671989747,
           "news_sentiment": NaN,
           "return_5d_pct": 4.4124,
           "rsi_14": 66.09
@@ -1063,7 +1063,7 @@
           "conflict": "oversold_extended",
           "description": "oversold (RSI<25) AND deep drawdown (<-20%)",
           "return_20d_pct": -3.6678,
-          "quality_score": 0.037794388055035134,
+          "quality_score": 0.04347703166817157,
           "news_sentiment": NaN,
           "return_5d_pct": -1.4513,
           "rsi_14": 19.811
@@ -1073,7 +1073,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 20.185,
-          "quality_score": -0.10307267289387607,
+          "quality_score": -0.09742983790768371,
           "news_sentiment": 0.25,
           "return_5d_pct": 0.6164,
           "rsi_14": 64.923
@@ -1083,7 +1083,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 19.2085,
-          "quality_score": -0.00036099401594609964,
+          "quality_score": 0.0021071620346533406,
           "news_sentiment": NaN,
           "return_5d_pct": 2.4334,
           "rsi_14": 69.398
@@ -1093,7 +1093,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 26.1615,
-          "quality_score": -0.2539971623376808,
+          "quality_score": -0.24486703848806693,
           "news_sentiment": NaN,
           "return_5d_pct": 3.3325,
           "rsi_14": 84.431
@@ -1103,7 +1103,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 22.711,
-          "quality_score": 0.20881076207363103,
+          "quality_score": 0.20233965627236417,
           "news_sentiment": -0.375,
           "return_5d_pct": 8.7563,
           "rsi_14": 76.837
@@ -1113,7 +1113,7 @@
           "conflict": "news_vs_price_neg",
           "description": "negative news but price rising",
           "return_20d_pct": 22.711,
-          "quality_score": 0.20881076207363103,
+          "quality_score": 0.20233965627236417,
           "news_sentiment": -0.375,
           "return_5d_pct": 8.7563,
           "rsi_14": 76.837
@@ -1123,7 +1123,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 18.4243,
-          "quality_score": 0.8955438685901932,
+          "quality_score": 0.8730301008902724,
           "news_sentiment": NaN,
           "return_5d_pct": 2.8881,
           "rsi_14": 69.323
@@ -1133,7 +1133,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 8.3552,
-          "quality_score": 0.019516381326380533,
+          "quality_score": 0.015168143543073673,
           "news_sentiment": NaN,
           "return_5d_pct": -0.9709,
           "rsi_14": 68.05
@@ -1143,7 +1143,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 23.8042,
-          "quality_score": -0.018594993100321866,
+          "quality_score": -0.013475125154962816,
           "news_sentiment": 0.25,
           "return_5d_pct": 2.9284,
           "rsi_14": 78.793
@@ -1153,7 +1153,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 13.5834,
-          "quality_score": -0.062281969935759886,
+          "quality_score": -0.05783892347812255,
           "news_sentiment": 0.25,
           "return_5d_pct": 0.796,
           "rsi_14": 67.841
@@ -1163,7 +1163,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 17.7218,
-          "quality_score": 0.15609773719540251,
+          "quality_score": 0.1525594364251194,
           "news_sentiment": NaN,
           "return_5d_pct": 4.1685,
           "rsi_14": 69.979
@@ -1173,7 +1173,7 @@
           "conflict": "news_vs_price",
           "description": "positive news but price declining",
           "return_20d_pct": -6.1581,
-          "quality_score": 0.4418368625944027,
+          "quality_score": 0.4353046597946218,
           "news_sentiment": 0.375,
           "return_5d_pct": -5.2157,
           "rsi_14": 21.841
@@ -1183,7 +1183,7 @@
           "conflict": "oversold_extended",
           "description": "oversold (RSI<25) AND deep drawdown (<-20%)",
           "return_20d_pct": -6.1581,
-          "quality_score": 0.4418368625944027,
+          "quality_score": 0.4353046597946218,
           "news_sentiment": 0.375,
           "return_5d_pct": -5.2157,
           "rsi_14": 21.841
@@ -1193,7 +1193,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 17.2328,
-          "quality_score": 0.046499212650591655,
+          "quality_score": 0.04479673548875615,
           "news_sentiment": NaN,
           "return_5d_pct": -0.5465,
           "rsi_14": 56.408
@@ -1203,7 +1203,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 10.5185,
-          "quality_score": -0.1135863839839817,
+          "quality_score": -0.10270301895677421,
           "news_sentiment": NaN,
           "return_5d_pct": 8.7125,
           "rsi_14": 57.416
@@ -1213,7 +1213,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 11.9077,
-          "quality_score": 0.29244437399390977,
+          "quality_score": 0.2905519750298345,
           "news_sentiment": NaN,
           "return_5d_pct": -2.1848,
           "rsi_14": 57.099
@@ -1223,7 +1223,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 16.2756,
-          "quality_score": -0.15370703114954676,
+          "quality_score": -0.15676510130030766,
           "news_sentiment": 0.0,
           "return_5d_pct": -0.1925,
           "rsi_14": 67.299
@@ -1233,7 +1233,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 11.3298,
-          "quality_score": -0.10631014103329944,
+          "quality_score": -0.10560313000518673,
           "news_sentiment": NaN,
           "return_5d_pct": 1.3923,
           "rsi_14": 58.358
@@ -1243,7 +1243,7 @@
           "conflict": "oversold_extended",
           "description": "oversold (RSI<25) AND deep drawdown (<-20%)",
           "return_20d_pct": -23.0105,
-          "quality_score": -0.034167806142553436,
+          "quality_score": -0.0369327326764669,
           "news_sentiment": NaN,
           "return_5d_pct": -1.9596,
           "rsi_14": 21.114
@@ -1253,7 +1253,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 22.175,
-          "quality_score": 0.2604360571025457,
+          "quality_score": 0.25974695718152235,
           "news_sentiment": NaN,
           "return_5d_pct": -5.3801,
           "rsi_14": 77.45
@@ -1263,7 +1263,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 19.4143,
-          "quality_score": -0.13168294882310247,
+          "quality_score": -0.11690256479277472,
           "news_sentiment": NaN,
           "return_5d_pct": 17.4287,
           "rsi_14": 76.91
@@ -1273,7 +1273,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 26.7156,
-          "quality_score": -0.3745034483855449,
+          "quality_score": -0.37848226032499027,
           "news_sentiment": NaN,
           "return_5d_pct": 8.444,
           "rsi_14": 67.23
@@ -1283,7 +1283,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 16.5718,
-          "quality_score": 0.03851853254432061,
+          "quality_score": 0.04293006028356166,
           "news_sentiment": NaN,
           "return_5d_pct": -1.8816,
           "rsi_14": 62.239
@@ -1293,7 +1293,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 9.3318,
-          "quality_score": -0.19365191801902548,
+          "quality_score": -0.20067597240679613,
           "news_sentiment": 0.375,
           "return_5d_pct": -0.3282,
           "rsi_14": 65.98
@@ -1303,7 +1303,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 12.4072,
-          "quality_score": -0.09612183709399143,
+          "quality_score": -0.09482961513281137,
           "news_sentiment": NaN,
           "return_5d_pct": -0.1211,
           "rsi_14": 57.683
@@ -1313,7 +1313,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 10.8584,
-          "quality_score": -0.0782130957592041,
+          "quality_score": -0.07784075762466158,
           "news_sentiment": 0.375,
           "return_5d_pct": 0.9056,
           "rsi_14": 63.354
@@ -1323,7 +1323,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 15.1687,
-          "quality_score": 0.05191649410170093,
+          "quality_score": 0.05241829867882291,
           "news_sentiment": NaN,
           "return_5d_pct": 1.3265,
           "rsi_14": 76.969
@@ -1333,7 +1333,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 12.635,
-          "quality_score": -0.3328795778983231,
+          "quality_score": -0.33140489406391993,
           "news_sentiment": NaN,
           "return_5d_pct": 2.7515,
           "rsi_14": 73.081
@@ -1343,7 +1343,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 17.9328,
-          "quality_score": 0.18401996690768854,
+          "quality_score": 0.18327061072622902,
           "news_sentiment": NaN,
           "return_5d_pct": -1.907,
           "rsi_14": 83.705
@@ -1353,7 +1353,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 8.8471,
-          "quality_score": -0.14804653806265033,
+          "quality_score": -0.1538883535177917,
           "news_sentiment": NaN,
           "return_5d_pct": 0.4993,
           "rsi_14": 53.035
@@ -1363,7 +1363,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 12.4848,
-          "quality_score": 0.1540699595821364,
+          "quality_score": 0.15365153579058782,
           "news_sentiment": NaN,
           "return_5d_pct": -4.3303,
           "rsi_14": 42.442
@@ -1373,7 +1373,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 8.9883,
-          "quality_score": -0.029047330349297535,
+          "quality_score": -0.02724154948794501,
           "news_sentiment": NaN,
           "return_5d_pct": -0.6497,
           "rsi_14": 41.238
@@ -1383,7 +1383,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 10.3375,
-          "quality_score": 0.05323652151803515,
+          "quality_score": 0.05349034798155622,
           "news_sentiment": NaN,
           "return_5d_pct": 2.3513,
           "rsi_14": 67.36
@@ -1393,7 +1393,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 9.1269,
-          "quality_score": -0.03568478012655266,
+          "quality_score": -0.038022102700349954,
           "news_sentiment": -0.25,
           "return_5d_pct": -0.6536,
           "rsi_14": 62.329
@@ -1403,7 +1403,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 14.0874,
-          "quality_score": -0.3575913454765298,
+          "quality_score": -0.35717597506777793,
           "news_sentiment": NaN,
           "return_5d_pct": 2.824,
           "rsi_14": 67.775
@@ -1413,7 +1413,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 10.72,
-          "quality_score": -0.3720665144782791,
+          "quality_score": -0.37286732640638887,
           "news_sentiment": NaN,
           "return_5d_pct": 2.3182,
           "rsi_14": 73.477
@@ -1423,7 +1423,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 18.0197,
-          "quality_score": -0.16803405983853373,
+          "quality_score": -0.16329160896142839,
           "news_sentiment": NaN,
           "return_5d_pct": 1.3158,
           "rsi_14": 72.257
@@ -1433,7 +1433,7 @@
           "conflict": "oversold_extended",
           "description": "oversold (RSI<25) AND deep drawdown (<-20%)",
           "return_20d_pct": -14.0986,
-          "quality_score": -0.1528166770164621,
+          "quality_score": -0.14958013620944932,
           "news_sentiment": 0.5,
           "return_5d_pct": -0.3988,
           "rsi_14": 22.607
@@ -1443,7 +1443,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 8.5008,
-          "quality_score": -0.1604017131309946,
+          "quality_score": -0.16122850937454916,
           "news_sentiment": 0.75,
           "return_5d_pct": 0.2487,
           "rsi_14": 40.923
@@ -1453,7 +1453,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 11.4728,
-          "quality_score": -0.32974583700869325,
+          "quality_score": -0.32171119084249705,
           "news_sentiment": 0.0,
           "return_5d_pct": 8.6999,
           "rsi_14": 71.405
@@ -1463,7 +1463,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 15.1249,
-          "quality_score": -0.38905175706831807,
+          "quality_score": -0.3951887147181175,
           "news_sentiment": NaN,
           "return_5d_pct": 2.2493,
           "rsi_14": 68.193
@@ -1473,7 +1473,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 9.6536,
-          "quality_score": -0.3335550319413479,
+          "quality_score": -0.32245502165988676,
           "news_sentiment": NaN,
           "return_5d_pct": -0.1808,
           "rsi_14": 52.184
@@ -1483,7 +1483,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 13.1522,
-          "quality_score": -0.05290616515588945,
+          "quality_score": -0.05350741983718529,
           "news_sentiment": NaN,
           "return_5d_pct": -0.0636,
           "rsi_14": 60.531
@@ -1493,7 +1493,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 15.8045,
-          "quality_score": 0.3020452064322873,
+          "quality_score": 0.3016777781477943,
           "news_sentiment": NaN,
           "return_5d_pct": 1.3929,
           "rsi_14": 73.72
@@ -1503,7 +1503,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 16.6035,
-          "quality_score": -0.14790902979597959,
+          "quality_score": -0.14212378767306824,
           "news_sentiment": NaN,
           "return_5d_pct": 0.8609,
           "rsi_14": 70.573
@@ -1513,7 +1513,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 21.6095,
-          "quality_score": -0.11901838731657825,
+          "quality_score": -0.1265184402891154,
           "news_sentiment": NaN,
           "return_5d_pct": -2.8903,
           "rsi_14": 65.443
@@ -1523,7 +1523,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 8.0088,
-          "quality_score": -0.0954159856214502,
+          "quality_score": -0.09422952847631137,
           "news_sentiment": NaN,
           "return_5d_pct": -0.7386,
           "rsi_14": 66.791
@@ -1533,7 +1533,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 21.5361,
-          "quality_score": -0.22998938083112153,
+          "quality_score": -0.22758919610381909,
           "news_sentiment": NaN,
           "return_5d_pct": -3.4886,
           "rsi_14": 62.073
@@ -1543,7 +1543,7 @@
           "conflict": "momentum_vs_fundamentals",
           "description": "strong momentum but weak fundamentals",
           "return_20d_pct": 13.3758,
-          "quality_score": 0.15312874366259338,
+          "quality_score": 0.15390664444028784,
           "news_sentiment": NaN,
           "return_5d_pct": -0.336,
           "rsi_14": 80.345
