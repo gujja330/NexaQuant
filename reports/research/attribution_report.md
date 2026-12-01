@@ -1,6 +1,6 @@
 # AEGIS Attribution Report
 
-**Generated:** 2026-12-01T00:27:34+00:00
+**Generated:** 2026-12-01T07:43:23+00:00
 **Source:** `reports/research/outcome_dataset.parquet`
 **Positions:** 75 total · 23 closed · 52 open
 
