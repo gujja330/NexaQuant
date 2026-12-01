@@ -2,88 +2,121 @@
   "engine": "ai_macro_narrative",
   "version": "v1.0",
   "market": "usa",
-  "run_utc": "2026-11-28T00:28:17+00:00",
-  "asof": "2026-11-28",
+  "run_utc": "2026-12-01T00:14:07+00:00",
+  "asof": "2026-12-01",
   "output": {
     "agent": "macro_analyst",
     "version": "v1.0",
     "market": "usa",
-    "asof": "2026-11-28",
-    "headline": "regime=unknown \u00b7 vol=elevated \u00b7 active_impacts=0 \u00b7 macro_score=-0.20",
-    "narrative": "regime=unknown \u00b7 vol=elevated \u00b7 active_impacts=0 \u00b7 macro_score=-0.20.\n\nAEGIS Macro & Intermarket Intelligence audit. Combines commodity moves, currency pressures, yield curve, VIX regime, and sector rotation into a single macro regime call. Emits an impact matrix + knowledge graph that downstream engines (Recommendation, Risk, Portfolio, Learning, AI Auditor) will consume from Sprint 8 onward.\n\nDoes NOT approve or promote \u2014 every commodity impact, sector rotation call, and regime label is DESCRIPTIVE and requires operator interpretation. AI never trades on macro alone.",
+    "asof": "2026-12-01",
+    "headline": "regime=unknown \u00b7 vol=normal \u00b7 active_impacts=2 \u00b7 macro_score=-0.05",
+    "narrative": "regime=unknown \u00b7 vol=normal \u00b7 active_impacts=2 \u00b7 macro_score=-0.05.\n\nAEGIS Macro & Intermarket Intelligence audit. Combines commodity moves, currency pressures, yield curve, VIX regime, and sector rotation into a single macro regime call. Emits an impact matrix + knowledge graph that downstream engines (Recommendation, Risk, Portfolio, Learning, AI Auditor) will consume from Sprint 8 onward.\n\nDoes NOT approve or promote \u2014 every commodity impact, sector rotation call, and regime label is DESCRIPTIVE and requires operator interpretation. AI never trades on macro alone.",
     "findings": [
       {
         "type": "macro_regime",
         "primary": "unknown",
         "secondary": null,
         "confidence": 0.9,
-        "macro_score": -0.2,
+        "macro_score": -0.05,
         "evidence": {
-          "vol_regime": "elevated",
-          "oil_1w_pct": -1.239,
-          "gold_1w_pct": -0.461,
-          "usd_1w_pct": 0.304,
+          "vol_regime": "normal",
+          "oil_1w_pct": -4.937,
+          "gold_1w_pct": 3.701,
+          "gold_flight_to_safety": true,
+          "usd_1w_pct": 0.709,
           "yield_curve_inversion": false,
-          "ten_year_1m_bps": -15.686608
+          "ten_year_1m_bps": -20.415681000000003
         }
       },
       {
         "type": "volatility",
         "symbol": "^VIX",
-        "level": 23.81,
-        "regime": "elevated",
-        "chg_1m_pct": 29.121
+        "level": 21.96,
+        "regime": "normal",
+        "chg_1m_pct": 26.863
       },
       {
         "type": "central_bank_state",
         "bank": "Fed",
         "rate_cycle": "neutral",
-        "yield_curve_slope": 19.0,
+        "yield_curve_slope": 16.7,
         "inversion": false,
         "liquidity_score": 0.0,
         "notes": [
-          "Fed: cycle=neutral \u00b7 short_1m=8.467967bps"
+          "Fed: cycle=neutral \u00b7 short_1m=7.327749bps"
         ]
+      },
+      {
+        "type": "commodity_impact",
+        "commodity": "Brent Crude",
+        "direction": "down",
+        "positive_sectors": [
+          "Airlines",
+          "Transportation",
+          "Auto",
+          "Paints"
+        ],
+        "negative_sectors": [
+          "Energy",
+          "Oil Producers"
+        ],
+        "confidence": 0.88,
+        "rationale": ""
+      },
+      {
+        "type": "commodity_impact",
+        "commodity": "Gold",
+        "direction": "up",
+        "positive_sectors": [
+          "Gold Miners",
+          "Precious Metals"
+        ],
+        "negative_sectors": [],
+        "confidence": 0.75,
+        "rationale": "Gold rally often coincides with risk-off equity sentiment; gold miners benefit directly. Historically inverse-correlated with USD."
       },
       {
         "type": "sector_rotation",
         "leaders": [
           {
-            "sector": "Consumer Discretionary",
-            "return_pct": 6.68
+            "sector": "Utilities",
+            "return_pct": 5.32
           },
           {
-            "sector": "Consumer Staples",
-            "return_pct": 5.77
+            "sector": "Consumer Discretionary",
+            "return_pct": 5.09
           },
           {
             "sector": "Real Estate",
-            "return_pct": 4.7
+            "return_pct": 4.85
           }
         ],
         "laggards": [
           {
             "sector": "Technology",
-            "return_pct": -12.71
+            "return_pct": -12.97
           },
           {
             "sector": "Energy",
-            "return_pct": -9.63
+            "return_pct": -8.23
           },
           {
             "sector": "Communication Services",
-            "return_pct": -2.57
+            "return_pct": -0.75
           }
         ],
-        "rotation_strength": 0.514
+        "rotation_strength": 0.467
       },
       {
         "type": "knowledge_graph_summary",
-        "n_entries": 1,
+        "n_entries": 3,
         "factor_kinds": [
+          "commodity",
           "rate"
         ],
         "top_factors": [
+          "Brent Crude",
+          "Gold",
           "10Y Treasury Yield"
         ]
       },
@@ -92,15 +125,15 @@
         "n_commodities": 3,
         "n_currencies": 1,
         "n_bonds": 4,
-        "n_active_impacts": 0,
-        "n_kg_entries": 1
+        "n_active_impacts": 2,
+        "n_kg_entries": 3
       }
     ],
     "evidence": {
       "primary_regime": "unknown",
-      "vol_regime": "elevated",
-      "n_active_impacts": 0,
-      "macro_score": -0.2
+      "vol_regime": "normal",
+      "n_active_impacts": 2,
+      "macro_score": -0.05
     },
     "citations": [
       "backend/macro_intel/engine.py",
