@@ -1,4 +1,4 @@
-# AEGIS USA · Morning Research · 2026-11-30 20:15 EDT
+# AEGIS USA · Morning Research · 2026-12-01 03:28 EDT
 
 _Currency: USD ($) · Benchmark: S&P 500_
 
@@ -23,4 +23,4 @@ _Currency: USD ($) · Benchmark: S&P 500_
 - **29** trading days until Winner Genome activates
 
 ---
-_Generated 2026-11-30 20:15 EDT · AEGIS USA v1.0 · USD_
+_Generated 2026-12-01 03:28 EDT · AEGIS USA v1.0 · USD_
