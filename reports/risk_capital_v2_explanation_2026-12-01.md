@@ -1,6 +1,6 @@
 # Risk & Capital Engine · v2.0 · 2026-12-01
 
-_Generated 2026-12-01T16:30:43.263060+00:00Z · regime **Risk-Off**_
+_Generated 2026-12-01T17:54:56.910688+00:00Z · regime **Risk-Off**_
 
 ## Portfolio-level risk
 
