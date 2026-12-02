@@ -2,70 +2,64 @@
   "engine": "ai_portfolio_narrative",
   "version": "v1.0",
   "market": "usa",
-  "run_utc": "2026-12-01T07:28:20+00:00",
-  "asof": "2026-12-01",
+  "run_utc": "2026-12-02T09:10:56+00:00",
+  "asof": "2026-12-02",
   "output": {
     "agent": "portfolio_analyst",
     "version": "v1.0",
     "market": "usa",
-    "asof": "2026-12-01",
-    "headline": "15 positions \u00b7 gross 95.0% \u00b7 cash 5.0% \u00b7 HHI 0.068 \u00b7 effN 14.7 \u00b7 turnover 7.0% \u00b7 regime=neutral",
-    "narrative": "15 positions \u00b7 gross 95.0% \u00b7 cash 5.0% \u00b7 HHI 0.068 \u00b7 effN 14.7 \u00b7 turnover 7.0% \u00b7 regime=neutral.\n\nDescriptive portfolio audit. Highlights diversification quality, concentration risks, cash policy compliance, and rebalance turnover. Does NOT approve or promote \u2014 every portfolio snapshot is EXPERIMENTAL until promoted via backend.promotion.promotion_gate. Trades in portfolio_diff.json are candidate instructions for Sprint 7 Execution Simulator.",
+    "asof": "2026-12-02",
+    "headline": "15 positions \u00b7 gross 95.0% \u00b7 cash 5.0% \u00b7 HHI 0.067 \u00b7 effN 14.9 \u00b7 turnover 20.0% \u00b7 regime=neutral",
+    "narrative": "15 positions \u00b7 gross 95.0% \u00b7 cash 5.0% \u00b7 HHI 0.067 \u00b7 effN 14.9 \u00b7 turnover 20.0% \u00b7 regime=neutral.\n\nDescriptive portfolio audit. Highlights diversification quality, concentration risks, cash policy compliance, and rebalance turnover. Does NOT approve or promote \u2014 every portfolio snapshot is EXPERIMENTAL until promoted via backend.promotion.promotion_gate. Trades in portfolio_diff.json are candidate instructions for Sprint 7 Execution Simulator.",
     "findings": [
       {
         "type": "composition",
         "n_positions": 15,
         "n_long": 15,
         "n_short": 0,
-        "total_weight": 0.950003,
-        "cash_pct": 0.049997,
+        "total_weight": 0.949996,
+        "cash_pct": 0.050004,
         "cash_reserve_target": 0.05
       },
       {
         "type": "diversification",
-        "hhi": 0.0678,
-        "effective_n": 14.74,
-        "top_5_pct": 0.3777,
+        "hhi": 0.0669,
+        "effective_n": 14.94,
+        "top_5_pct": 0.3441,
         "n_sectors": 6,
         "per_sector_pct": {
-          "Consumer Cyclical": 0.1923,
-          "Healthcare": 0.3334,
-          "Financial Services": 0.0718,
-          "Energy": 0.2281,
-          "Technology": 0.0644,
-          "Consumer Defensive": 0.06
+          "Energy": 0.2474,
+          "Consumer Cyclical": 0.1308,
+          "Healthcare": 0.381,
+          "Consumer Defensive": 0.0654,
+          "Financial Services": 0.0654,
+          "Technology": 0.06
         }
       },
       {
         "type": "sector_concentration",
         "sector": "Healthcare",
-        "exposure_pct": 0.3334,
-        "note": "sector Healthcare exposure 33.3% > 30% \u2014 verify against risk_budget.yaml sector cap"
+        "exposure_pct": 0.381,
+        "note": "sector Healthcare exposure 38.1% > 30% \u2014 verify against risk_budget.yaml sector cap"
       },
       {
         "type": "rebalance_summary",
-        "turnover_pct": 0.07,
+        "turnover_pct": 0.19976,
         "turnover_warning_threshold": 0.3,
         "prior_asof": "2026-12-01",
-        "n_open": 1,
-        "n_close": 1,
-        "n_increase": 0,
-        "n_decrease": 0,
-        "n_hold": 14
-      },
-      {
-        "type": "cash_policy_breach",
-        "cash_pct": 0.049997,
-        "cash_reserve_target": 0.05,
-        "note": "actual cash below target \u2014 check construction/normalization"
+        "n_open": 3,
+        "n_close": 3,
+        "n_increase": 1,
+        "n_decrease": 6,
+        "n_hold": 5
       }
     ],
     "evidence": {
       "n_positions": 15,
-      "cash_pct": 0.049997,
-      "hhi": 0.0678,
-      "effective_n": 14.74,
-      "turnover_pct": 0.07
+      "cash_pct": 0.050004,
+      "hhi": 0.0669,
+      "effective_n": 14.94,
+      "turnover_pct": 0.19976
     },
     "citations": [
       "backend/portfolio/engine.py",

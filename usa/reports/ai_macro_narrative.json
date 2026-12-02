@@ -2,37 +2,37 @@
   "engine": "ai_macro_narrative",
   "version": "v1.0",
   "market": "usa",
-  "run_utc": "2026-12-01T07:27:48+00:00",
-  "asof": "2026-12-01",
+  "run_utc": "2026-12-02T09:10:21+00:00",
+  "asof": "2026-12-02",
   "output": {
     "agent": "macro_analyst",
     "version": "v1.0",
     "market": "usa",
-    "asof": "2026-12-01",
-    "headline": "regime=unknown \u00b7 vol=normal \u00b7 active_impacts=1 \u00b7 macro_score=+0.10",
-    "narrative": "regime=unknown \u00b7 vol=normal \u00b7 active_impacts=1 \u00b7 macro_score=+0.10.\n\nAEGIS Macro & Intermarket Intelligence audit. Combines commodity moves, currency pressures, yield curve, VIX regime, and sector rotation into a single macro regime call. Emits an impact matrix + knowledge graph that downstream engines (Recommendation, Risk, Portfolio, Learning, AI Auditor) will consume from Sprint 8 onward.\n\nDoes NOT approve or promote \u2014 every commodity impact, sector rotation call, and regime label is DESCRIPTIVE and requires operator interpretation. AI never trades on macro alone.",
+    "asof": "2026-12-02",
+    "headline": "regime=unknown \u00b7 vol=normal \u00b7 active_impacts=2 \u00b7 macro_score=-0.10",
+    "narrative": "regime=unknown \u00b7 vol=normal \u00b7 active_impacts=2 \u00b7 macro_score=-0.10.\n\nAEGIS Macro & Intermarket Intelligence audit. Combines commodity moves, currency pressures, yield curve, VIX regime, and sector rotation into a single macro regime call. Emits an impact matrix + knowledge graph that downstream engines (Recommendation, Risk, Portfolio, Learning, AI Auditor) will consume from Sprint 8 onward.\n\nDoes NOT approve or promote \u2014 every commodity impact, sector rotation call, and regime label is DESCRIPTIVE and requires operator interpretation. AI never trades on macro alone.",
     "findings": [
       {
         "type": "macro_regime",
         "primary": "unknown",
-        "secondary": null,
+        "secondary": "inflationary",
         "confidence": 0.9,
-        "macro_score": 0.1,
+        "macro_score": -0.1,
         "evidence": {
           "vol_regime": "normal",
-          "oil_1w_pct": 0.448,
-          "gold_1w_pct": 0.463,
-          "usd_1w_pct": 0.709,
+          "oil_1w_pct": 5.186,
+          "gold_1w_pct": 2.487,
+          "usd_1w_pct": 0.437,
           "yield_curve_inversion": false,
-          "ten_year_1m_bps": -20.415681000000003
+          "ten_year_1m_bps": -6.221474000000001
         }
       },
       {
         "type": "volatility",
         "symbol": "^VIX",
-        "level": 21.96,
+        "level": 19.89,
         "regime": "normal",
-        "chg_1m_pct": 26.863
+        "chg_1m_pct": 4.519
       },
       {
         "type": "central_bank_state",
@@ -42,8 +42,25 @@
         "inversion": false,
         "liquidity_score": 0.0,
         "notes": [
-          "Fed: cycle=neutral \u00b7 short_1m=7.327749bps"
+          "Fed: cycle=neutral \u00b7 short_1m=13.096390999999999bps"
         ]
+      },
+      {
+        "type": "commodity_impact",
+        "commodity": "Brent Crude",
+        "direction": "up",
+        "positive_sectors": [
+          "Energy",
+          "Oil Producers"
+        ],
+        "negative_sectors": [
+          "Airlines",
+          "Transportation",
+          "Auto",
+          "Paints"
+        ],
+        "confidence": 0.9,
+        "rationale": ""
       },
       {
         "type": "commodity_impact",
@@ -71,44 +88,43 @@
         "type": "sector_rotation",
         "leaders": [
           {
-            "sector": "Utilities",
-            "return_pct": 5.32
-          },
-          {
             "sector": "Consumer Discretionary",
-            "return_pct": 5.09
+            "return_pct": 5.12
           },
           {
-            "sector": "Real Estate",
-            "return_pct": 4.85
+            "sector": "Utilities",
+            "return_pct": 4.8
+          },
+          {
+            "sector": "Consumer Staples",
+            "return_pct": 3.16
           }
         ],
         "laggards": [
           {
             "sector": "Technology",
-            "return_pct": -12.97
+            "return_pct": -10.73
           },
           {
             "sector": "Energy",
-            "return_pct": -8.23
+            "return_pct": -7.18
           },
           {
-            "sector": "Communication Services",
-            "return_pct": -0.75
+            "sector": "Healthcare",
+            "return_pct": 0.54
           }
         ],
-        "rotation_strength": 0.467
+        "rotation_strength": 0.362
       },
       {
         "type": "knowledge_graph_summary",
         "n_entries": 2,
         "factor_kinds": [
-          "commodity",
-          "rate"
+          "commodity"
         ],
         "top_factors": [
-          "WTI Crude",
-          "10Y Treasury Yield"
+          "Brent Crude",
+          "WTI Crude"
         ]
       },
       {
@@ -116,15 +132,15 @@
         "n_commodities": 3,
         "n_currencies": 1,
         "n_bonds": 4,
-        "n_active_impacts": 1,
+        "n_active_impacts": 2,
         "n_kg_entries": 2
       }
     ],
     "evidence": {
       "primary_regime": "unknown",
       "vol_regime": "normal",
-      "n_active_impacts": 1,
-      "macro_score": 0.1
+      "n_active_impacts": 2,
+      "macro_score": -0.1
     },
     "citations": [
       "backend/macro_intel/engine.py",
