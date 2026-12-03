@@ -154,6 +154,13 @@ def main() -> int:
             codes[market] = subprocess.call([_PYTHON, str(Path(__file__).resolve()), *sub], cwd=_ROOT)
         print("AEGIS BOTH · " + " · ".join(f"{m}: {'PASS' if c == 0 else 'FAIL'}" for m, c in codes.items()))
         return int(any(codes.values()))
+    if args.market == "india" and not os.environ.get("AEGIS_NSE_SESSION"):
+        # CEO 2026-12-03 · one session for the whole run: decided once here
+        # (today only when NSE has published it) and inherited by every stage,
+        # so a publication landing mid-run cannot split the run across dates.
+        from scripts.check_data_freshness import completed_nse_session as _session
+        os.environ["AEGIS_NSE_SESSION"] = _session().isoformat()
+        print(f"  NSE session for this run: {os.environ['AEGIS_NSE_SESSION']}", flush=True)
 
     markets = ["india", "usa"] if args.market == "both" else [args.market]
     results: list[tuple[str, str, float]] = []

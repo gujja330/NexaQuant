@@ -35,11 +35,58 @@ NSE_HOLIDAYS_2026 = {
 NSE_IST = timezone(timedelta(hours=5, minutes=30))
 
 
+SESSION_ENV = "AEGIS_NSE_SESSION"
+_PUBLISHED = {}
+
+
+def nse_session_published(day) -> bool:
+    """True once NSE has published its end-of-day archive for `day`.
+
+    CEO 2026-12-03: a run at 16:06 IST treated the session as complete at the
+    15:30 close, but NSE posts the day's official files in the evening - the
+    market-cap and final-price archives 404'd and India stopped. A session is
+    complete for AEGIS when NSE has published it, which is checked, not
+    assumed from a clock. A confirmed publication is cached on disk."""
+    key = day.isoformat()
+    if key in _PUBLISHED:
+        return _PUBLISHED[key]
+    mark = ROOT / "data" / "reference" / "nse" / "published" / key
+    if mark.is_file():
+        _PUBLISHED[key] = True
+        return True
+    ok = False
+    for host in ("nsearchives.nseindia.com", "archives.nseindia.com"):
+        url = f"https://{host}/archives/equities/bhavcopy/pr/PR{day:%d%m%y}.zip"
+        try:
+            req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=10) as r:
+                ok = 200 <= r.status < 300
+        except Exception:
+            ok = False
+        if ok:
+            break
+    if ok:
+        try:
+            mark.parent.mkdir(parents=True, exist_ok=True)
+            mark.write_text("published", encoding="utf-8")
+        except Exception:
+            pass
+    _PUBLISHED[key] = ok
+    return ok
+
+
 def completed_nse_session(now=None):
+    # A run pins its session once (aegis_run_all sets SESSION_ENV) so every
+    # stage of that run agrees even if NSE publishes while it is running.
+    if now is None and os.environ.get(SESSION_ENV):
+        return date.fromisoformat(os.environ[SESSION_ENV])
     local = (now or datetime.now(timezone.utc)).astimezone(NSE_IST)
     current = local.date()
     if local.time() >= time(15, 30) and current.weekday() < 5 and current not in NSE_HOLIDAYS_2026:
-        return current
+        # Live calls also require NSE to have published the day; explicit
+        # `now` (tests, replays) keeps the pure calendar rule and no network.
+        if now is not None or nse_session_published(current):
+            return current
     return expected_previous_session(current)
 
 
