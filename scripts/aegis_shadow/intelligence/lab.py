@@ -72,6 +72,7 @@ def _distribution(returns):
         return ordered[lower] + (ordered[min(lower + 1, len(ordered) - 1)] - ordered[lower]) * (index - lower)
 
     return {"observations": len(ordered), "q10": quantile(.1), "q50": quantile(.5), "q90": quantile(.9),
+            "expected_shortfall_10": mean(ordered[:max(1, (len(ordered) + 9) // 10)]),
             "mean": mean(ordered), "probability_positive_net": sum(value > 0 for value in ordered) / len(ordered)}
 
 
@@ -80,7 +81,8 @@ def forecasts(rows, session, minimum, *, train_before=None, include_ineligible=F
     for row in rows:
         outcome = row.get("outcome")
         key = group(row)
-        if row["eligible"] and key and outcome and outcome["available_on"] < min(session, train_before or session):
+        if (row["eligible"] and key and row.get("available_on", row["session"]) <= row["session"]
+                and outcome and outcome["available_on"] < min(session, train_before or session)):
             training[key].append(outcome["gross_return"] - outcome["round_trip_cost"])
     output = []
     for row in rows:

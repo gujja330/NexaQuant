@@ -20,7 +20,10 @@ def reuse_max_age(root, market):
 def refresh_due(age, stamp, now):
     if age is None:
         return False
-    if not stamp:
+    if not isinstance(stamp, str) or not stamp:
         return True
-    observed = datetime.fromisoformat(stamp)
+    try:
+        observed = datetime.fromisoformat(stamp)
+    except ValueError:
+        return True
     return observed.utcoffset() is None or not timedelta() <= now - observed < age

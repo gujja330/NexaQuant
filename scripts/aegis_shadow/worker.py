@@ -10,18 +10,23 @@ import sys
 _ROOT = Path(__file__).resolve().parents[2]
 
 
+def check_private_write_path(root, value):
+    if isinstance(value, int):
+        return
+    path = Path(os.fsdecode(value))
+    lexical = Path(os.path.abspath(path))
+    resolved = path.resolve()
+    if not lexical.is_relative_to(root) or not resolved.is_relative_to(root):
+        raise PermissionError(f"shadow stage write outside workspace: {path}")
+    if resolved.exists() and resolved.is_file() and resolved.stat().st_nlink != 1:
+        raise PermissionError(f"shadow stage cannot modify a hard-linked file: {path}")
+
+
 def install_boundary(root):
     root = root.resolve(strict=True)
 
     def check(value):
-        if isinstance(value, int):
-            return
-        path = Path(os.fsdecode(value))
-        resolved = path.resolve()
-        if not resolved.is_relative_to(root):
-            raise PermissionError(f"shadow stage write outside workspace: {path}")
-        if resolved.exists() and resolved.is_file() and resolved.stat().st_nlink != 1:
-            raise PermissionError(f"shadow stage cannot modify a hard-linked file: {path}")
+        check_private_write_path(root, value)
 
     authorized_child = False
 
@@ -47,7 +52,7 @@ def install_boundary(root):
         elif event in {"subprocess.Popen", "_winapi.CreateProcess"} and authorized_child:
             return
         elif event in {"os.link", "os.symlink", "subprocess.Popen", "os.system",
-                       "os.exec", "os.spawn", "os.posix_spawn", "os.fork", "os.startfile",
+                       "os.exec", "os.spawn", "os.posix_spawn", "os.fork", "os.startfile", "os.startfile/2",
                        "_winapi.CreateProcess"}:
             raise PermissionError(f"shadow stage operation denied: {event}")
         elif event == "socket.getaddrinfo":
@@ -82,13 +87,22 @@ def main():
     target, *args = sys.argv[1:]
     sys.path.insert(0, str(_ROOT))
     install_boundary(_ROOT)
+    schedule = os.environ.get("AEGIS_NEW_WORKER_CALENDAR")
+    if schedule:
+        from scripts.aegis_shadow.worker_calendar import install
+
+        install(json.loads(schedule))
     policy = os.environ.pop("AEGIS_SHADOW_PRICE_PROVIDER", None)
     if policy:
-        from scripts.aegis_shadow.provider import install
+        from scripts.aegis_shadow.provider import install, install_http
         import atexit
 
-        circuit = install(json.loads(policy))
-        atexit.register(lambda: print(f"Private price provider counters: {json.dumps(circuit.counts, sort_keys=True)}"))
+        settings = json.loads(policy)
+        circuit = install(settings)
+        http = install_http(settings)
+        atexit.register(lambda: print("Private provider counters: " + json.dumps({
+            "yahoo": circuit.counts, "http": {host: gate.counts for host, gate in http.items()},
+        }, sort_keys=True)))
     if target == "-m":
         module, *args = args
         sys.argv = [module, *args]
@@ -97,7 +111,10 @@ def main():
         script = (_ROOT / target).resolve(strict=True)
         if not script.is_relative_to(_ROOT):
             raise ValueError("stage script must be inside the workspace")
-        sys.path.insert(0, str(script.parent))
+        # This scanner has no sibling imports. Adding backend/research to
+        # sys.path lets its local modules shadow installed dependencies.
+        if script.relative_to(_ROOT).as_posix() != "backend/research/short_term_momentum.py":
+            sys.path.insert(0, str(script.parent))
         sys.argv = [str(script), *args]
         runpy.run_path(str(script), run_name="__main__")
 

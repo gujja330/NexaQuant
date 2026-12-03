@@ -1,7 +1,9 @@
 """Version the local dependencies used by the private daily runner."""
 import json
+from importlib.metadata import distributions
 from pathlib import Path
 import shutil
+import sys
 from tempfile import NamedTemporaryFile
 
 from scripts.aegis_local_state import contained, digest
@@ -47,7 +49,10 @@ def dependencies(root, market):
                 "reports/context/india_price_availability.json",
                 f".aegis-local/unified/inputs/{market}/shadow_recovery.json",
                 f".aegis-local/unified/inputs/{market}/exchange_calendar.json",
+                f".aegis-local/unified/inputs/{market}/exchange_calendars/*.json",
+                f".aegis-local/unified/inputs/{market}/index_proposal.json",
                 f".aegis-local/unified/inputs/{market}/simulator_opening.json",
+                f".aegis-local/unified/inputs/{market}/simulator_gap_splits.json",
                 f".aegis-local/unified/inputs/{market}/refresh_policy.json",
                 f".aegis-local/unified/inputs/{market}/operations.json",
                 f".aegis-local/unified/inputs/{market}/closed_outcome_evidence.json",
@@ -55,6 +60,9 @@ def dependencies(root, market):
                 f".aegis-local/unified/inputs/{market}/exit_authority.json",
                 f".aegis-local/unified/inputs/{market}/risk_intervals.json",
                 f".aegis-local/unified/inputs/{market}/research_panel.json",
+                f".aegis-local/unified/inputs/{market}/portfolio_research.json",
+                f".aegis-local/unified/research/intelligence/{market}/holdouts/portfolio-learning.json",
+                f".aegis-local/unified/research/intelligence/{market}/holdouts/continuous-learning.json",
                 f".aegis-local/unified/inputs/{market}/provider_policy.json")
     for pattern in patterns:
         for path in root.glob(pattern):
@@ -67,7 +75,23 @@ def dependencies(root, market):
             inputs[rel.as_posix()] = [stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns]
             if path.suffix == ".json":
                 inputs[rel.as_posix()].append(digest(path))
-    return {"source_config": source, "market_inputs": inputs}
+    holdouts = contained(root, Path(".aegis-local/unified/research/intelligence") / market / "holdouts")
+    for name in ("portfolio-learning.json", "continuous-learning.json"):
+        pointer = contained(root, holdouts.relative_to(root) / name)
+        if not pointer.is_file():
+            continue
+        try:
+            checksum = json.loads(pointer.read_bytes()).get("sha256")
+        except (AttributeError, OSError, ValueError):
+            continue
+        if not isinstance(checksum, str) or len(checksum) != 64 or any(c not in "0123456789abcdef" for c in checksum):
+            continue
+        relative = holdouts.relative_to(root) / f"{checksum}.json"
+        artifact = contained(root, relative)
+        inputs[relative.as_posix()] = [digest(artifact)] if artifact.is_file() else [None]
+    runtime = {"python": sys.version,
+               "packages": sorted(f"{dist.metadata.get('Name')}=={dist.version}" for dist in distributions())}
+    return {"source_config": source, "market_inputs": inputs, "runtime": runtime}
 
 
 def sync_dependencies(root, work, market, live, previous, *, session=None):

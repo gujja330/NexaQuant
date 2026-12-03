@@ -10,7 +10,7 @@ from scripts.aegis_shadow.intelligence.opportunities import rank
 POLICIES = ("managed", "managed_no_partial", "managed_fixed_fraction", "immediate", "fixed_stop", "atr_trailing", "fixed_target")
 
 
-def simulate(signal, plan, path, observations, policy):
+def simulate(signal, plan, path, observations, policy, parameters=None):
     if policy not in POLICIES:
         raise ValueError("unknown research policy")
     atr, cost = signal.get("atr14"), signal.get("modeled_round_trip_cost")
@@ -25,11 +25,15 @@ def simulate(signal, plan, path, observations, policy):
                 low <= min(opening, close) <= max(opening, close) <= high):
             return None
     managed = policy.startswith("managed")
+    rules = parameters or {}
+    if rules.get("holding_sessions"):
+        path = path[:rules["holding_sessions"]]
+        dates = dates[:len(path)]
     action = plan["entry_action"]
     if managed and (action in {"AVOID", "WATCHLIST"} or not plan.get("zone")):
         return None
     start = None
-    for index, bar in enumerate(path[:3] if managed else path[:1]):
+    for index, bar in enumerate(path[:rules.get("entry_sessions", 3)] if managed else path[:1]):
         if not managed:
             start = index
             break
@@ -50,8 +54,8 @@ def simulate(signal, plan, path, observations, policy):
     quantity = exposure / (1 + trade_cost)
     remaining = quantity
     cash = 1 - quantity * (1 + trade_cost)
-    target = bought + 2 * atr
-    stop = bought - 2 * atr if managed or policy in {"fixed_stop", "atr_trailing"} else None
+    target = bought + rules.get("target_atr", 2) * atr
+    stop = bought - rules.get("stop_atr", 2) * atr if managed or policy in {"fixed_stop", "atr_trailing"} else None
     if managed:
         stop = max(stop, plan["invalidation"])
     if stop is not None and stop <= 0:
@@ -108,14 +112,17 @@ def simulate(signal, plan, path, observations, policy):
                                      "effective_stop": stop, "stop_effective_for_observation": True, "target": target},
                                 forecast, peak, previous=previous, previous_forecast=previous_forecast)
             proposal = decision["proposed_stop"]
+            trailing = rules.get("trailing_atr")
+            if trailing and number(row.get("atr14")) and row["atr14"] > 0:
+                proposal = max(proposal or stop, close - trailing * row["atr14"])
             if proposal is not None:
                 stop = max(stop, proposal)
-            if decision["exit_action"] == "EXIT_RESEARCH":
+            if decision["exit_action"] == "EXIT_RESEARCH" and rules.get("forecast_exit", True):
                 pending = ("EXIT_RESEARCH_NEXT_OPEN", 1.0)
             elif not booked and policy != "managed_no_partial" and (
                     (policy == "managed_fixed_fraction" and close >= target) or
                     (policy == "managed" and decision["profit_booking_action"] == "PARTIAL_BOOKING")):
-                pending = ("PARTIAL_NEXT_OPEN", .5)
+                pending = ("PARTIAL_NEXT_OPEN", rules.get("booking_fraction", .5))
         if stop is not None and policy in {"managed", "managed_no_partial", "managed_fixed_fraction", "atr_trailing"}:
             events.append({"session": date, "type": "PROPOSED_STOP", "level": stop, "effective_from": dates[index + 1]})
     drawdown = max(drawdown, 1 - cash / max_equity)
@@ -129,7 +136,7 @@ def simulate(signal, plan, path, observations, policy):
             "rebounded_after_exit": any(bar["close"] > final_price for bar in path[index + 1:]), "events": events}
 
 
-def evaluate_management(rows, start, end, known_through, minimum, *, frozen=False):
+def evaluate_management(rows, start, end, known_through, minimum, *, frozen=False, challenger=None):
     start, end, known_through = map(day, (start, end, known_through))
     if not start <= end <= known_through:
         raise ValueError("invalid management holdout window")
@@ -169,12 +176,23 @@ def evaluate_management(rows, start, end, known_through, minimum, *, frozen=Fals
                 estimate_at_close = predictions(date).get(key, {}).get("net_return_distribution")
                 observations[date] = current, estimate_at_close
             results = {policy: simulate(row, plan, path, observations, policy) for policy in POLICIES}
+            if challenger:
+                signal = dict(row, modeled_round_trip_cost=row.get("modeled_round_trip_cost"))
+                if number(signal["modeled_round_trip_cost"]):
+                    signal["modeled_round_trip_cost"] *= challenger.get("cost_multiplier", 1)
+                results["managed_challenger"] = simulate(signal, plan, path, observations, "managed", challenger)
+                results["managed_cost_matched"] = simulate(signal, plan, path, observations, "managed")
             reference = row.get("r2_reference") or {}
             r2 = (reference["net_return"] if number(reference.get("net_return")) and reference.get("source")
                   and reference.get("policy_version") and reference.get("entry_session") == label.get("entry_session")
                   and reference.get("matured_on") == label["matured_on"] and reference.get("available_on")
                   and label["matured_on"] <= day(reference["available_on"]) <= known_through else None)
             outcomes[horizon].append({"security_id": symbol, "session": session, "entry_action": plan["entry_action"],
+                                     "entry_plan": plan, "forecast": forecast, "strategy_flags": row.get("strategy_flags", {}),
+                                     "regime": row.get("regime"), "available_on": label["available_on"],
+                                     "features": {key: row.get(key) for key in (
+                                         "momentum_short", "momentum_medium", "momentum_long", "relative_strength",
+                                         "daily_volatility", "liquidity_proxy")},
                                      "matched_benchmark_return": label["benchmark_return"], "r2_reference_net": r2,
                                      "policies": results})
     metrics = {}
@@ -200,5 +218,14 @@ def evaluate_management(rows, start, end, known_through, minimum, *, frozen=Fals
                                  "r2_reference_pairs": len(r2), "mean_managed_minus_r2": mean(
                                      item["policies"]["managed"]["net_return"] - item["r2_reference_net"] for item in r2) if r2 else None,
                                  "mean_paired_benchmark": mean(item["matched_benchmark_return"] for item in paired) if paired else None}
+        if challenger:
+            matched = [trial["policies"] for trial in cohort if trial["policies"]["managed_cost_matched"] is not None
+                       and trial["policies"]["managed_challenger"] is not None]
+            deltas = [trial["managed_challenger"]["net_return"] - trial["managed_cost_matched"]["net_return"]
+                      for trial in matched]
+            metrics[str(horizon)]["challenger"] = {"paired": len(deltas),
+                "baseline_only": sum(trial["policies"]["managed_cost_matched"] is not None for trial in cohort) - len(deltas),
+                "challenger_only": sum(trial["policies"]["managed_challenger"] is not None for trial in cohort) - len(deltas),
+                "mean_paired_net_difference": mean(deltas) if deltas else None}
     return {"classification": "HYPOTHETICAL_INDEPENDENT_TRADES", "metrics_by_horizon": metrics,
             "excluded": excluded, "trials_by_horizon": dict(outcomes)}

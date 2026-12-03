@@ -32,7 +32,7 @@ def replay(evidence):
             or (committed < through and (not sessions or sessions[-1] != through))):
         raise ValueError("invalid completed session sequence")
 
-    events, pending = [], []
+    events, pending, progress = [], [], {}
     positions = evidence["positions"]
     identities = [position["opportunity_id"] for position in positions]
     if any(not isinstance(pid, str) or not pid.strip() for pid in identities):
@@ -57,13 +57,17 @@ def replay(evidence):
             close = bar.get("close")
             stop = levels.get("stop")
             target = levels.get("target")
-            if (not _price(close) or not _price(stop) or not known
-                    or not admitted <= _day(known) < session
+            try:
+                timely = admitted <= _day(known) < session
+            except ValueError:
+                timely = False
+            if (not _price(close) or not _price(stop) or not timely
                     or not basis or basis != levels.get("price_basis")
                     or (target is not None and not _price(target))):
                 pending.append({"opportunity_id": pid, "session": session,
                                 "reason": "incomplete point-in-time risk evidence"})
                 break
+            progress[pid] = session
             if close <= stop:
                 rule, level = "EXIT_STOP", stop
             elif target is not None and close >= target:
@@ -83,6 +87,6 @@ def replay(evidence):
             break
     events.sort(key=lambda row: (row["session"], row["opportunity_id"]))
     pending.sort(key=lambda row: (row["session"], row["opportunity_id"]))
-    return {"market": market, "last_committed": committed,
+    return {"market": market, "last_committed": committed, "reviewed_through_by_episode": progress,
             "completed_through": through, "events": events, "pending": pending,
             "review_status": "INCOMPLETE_EVIDENCE" if pending else "REPLAYED"}

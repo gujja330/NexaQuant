@@ -221,6 +221,16 @@ def test_fixture_session_through_position_history_and_publication(tmp_path, mark
               Stage("workbook", _workbook, ("position_history",)), Stage("certify", _certify, ("workbook",)))
     results = _execute(context, stages)
     assert all(result["status"] == "PASS" for result in results.values()), results
+    from openpyxl import load_workbook
+
+    workbook = load_workbook(output / "shadow.xlsx", read_only=True)
+    try:
+        sheet = workbook["NEW CURRENT"]
+        headings = next(sheet.iter_rows(min_row=7, max_row=7, values_only=True))
+        row = next(sheet.iter_rows(min_row=8, max_row=8, values_only=True))
+        assert row[headings.index("Target")] == 108.0
+    finally:
+        workbook.close()
     observation = read(work, market, session)["positions"][pid]
     assert observation["ticker"] == ticker
     assert observation["stop_type"] == "trailing"

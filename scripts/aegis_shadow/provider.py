@@ -2,7 +2,9 @@
 from dataclasses import dataclass, field
 import json
 from pathlib import Path
+from threading import Lock
 from time import monotonic, sleep
+from urllib.parse import urlsplit
 
 from scripts.aegis_local_state import contained
 from scripts.aegis_shadow.pipeline import _json
@@ -27,13 +29,16 @@ def policy(root, market):
 
 def failure_category(error):
     response = getattr(error, "response", None)
-    status = getattr(response, "status_code", None)
+    status = getattr(response, "status_code", getattr(error, "code", None))
     if type(error).__name__ == "YFRateLimitError" or status == 429:
         return "RATE_LIMITED"
     if isinstance(error, TimeoutError) or type(error).__name__ in {"Timeout", "ConnectTimeout", "ReadTimeout"}:
         return "NETWORK_TIMEOUT"
     if isinstance(error, ConnectionError) or type(error).__name__ == "ConnectionError" or (isinstance(status, int) and 500 <= status <= 599):
         return "TEMPORARY_PROVIDER_FAILURE"
+    reason = getattr(error, "reason", None)
+    if isinstance(reason, OSError):
+        return failure_category(reason) or "TEMPORARY_PROVIDER_FAILURE"
     return None
 
 
@@ -45,32 +50,44 @@ class PriceCircuit:
     consecutive: int = 0
     reopen_at: float = 0
     counts: dict = field(default_factory=dict)
+    lock: object = field(default_factory=Lock, repr=False, compare=False)
 
-    def call(self, method, *args, **kwargs):
-        kwargs["timeout"] = min(kwargs.get("timeout") or self.config["timeout_seconds"], self.config["timeout_seconds"])
-        for number in range(1, self.config["attempts"] + 1):
+    def require_open_route(self):
+        with self.lock:
             if self.clock() < self.reopen_at:
                 self.counts["CIRCUIT_OPEN"] = self.counts.get("CIRCUIT_OPEN", 0) + 1
-                raise ProviderCircuitOpen("private Yahoo price circuit is cooling down")
+                raise ProviderCircuitOpen("private provider circuit is cooling down")
+
+    def call(self, method, *args, **kwargs):
+        limit = self.config["timeout_seconds"]
+        requested = kwargs.get("timeout")
+        kwargs["timeout"] = (tuple(min(value or limit, limit) for value in requested) if isinstance(requested, tuple)
+                             else min(requested or limit, limit))
+        for number in range(1, self.config["attempts"] + 1):
+            self.require_open_route()
             try:
                 result = method(*args, **kwargs)
             except Exception as error:
                 category = failure_category(error)
                 if category is None:
                     raise
-                self.counts[category] = self.counts.get(category, 0) + 1
-                self.consecutive += 1
-                if category == "RATE_LIMITED" or self.consecutive >= self.config["failure_threshold"]:
-                    self.reopen_at = self.clock() + self.config["cooldown_seconds"]
+                with self.lock:
+                    self.counts[category] = self.counts.get(category, 0) + 1
+                    self.consecutive += 1
+                    tripped = category == "RATE_LIMITED" or self.consecutive >= self.config["failure_threshold"]
+                    if tripped:
+                        self.reopen_at = self.clock() + self.config["cooldown_seconds"]
+                if tripped:
                     raise
                 if number == self.config["attempts"]:
                     raise
                 self.pause(number * self.config["backoff_seconds"])
             else:
-                if getattr(result, "empty", False):
-                    self.counts["EMPTY_RESPONSE"] = self.counts.get("EMPTY_RESPONSE", 0) + 1
-                else:
-                    self.consecutive = 0
+                with self.lock:
+                    if getattr(result, "empty", False):
+                        self.counts["EMPTY_RESPONSE"] = self.counts.get("EMPTY_RESPONSE", 0) + 1
+                    else:
+                        self.consecutive = 0
                 return result
 
 
@@ -84,9 +101,7 @@ def install(config):
     # workers so they cannot race the process-local circuit state.
     def bounded_download(*args, **kwargs):
         kwargs["threads"] = False
-        if circuit.clock() < circuit.reopen_at:
-            circuit.counts["CIRCUIT_OPEN"] = circuit.counts.get("CIRCUIT_OPEN", 0) + 1
-            raise ProviderCircuitOpen("private Yahoo price circuit is cooling down")
+        circuit.require_open_route()
         kwargs["timeout"] = min(kwargs.get("timeout") or config["timeout_seconds"], config["timeout_seconds"])
         # Batch download delegates per-symbol history to the wrapped method.
         # Counting the enclosing batch again masks consecutive symbol failures.
@@ -98,3 +113,56 @@ def install(config):
     yf.download = bounded_download
     yf.Ticker.history = bounded_history
     return circuit
+
+
+def install_http(config):
+    """Bound public idempotent HTTP reads in private ingestion workers."""
+    from urllib import error as urlerror, request as urllib
+
+    import requests
+
+    circuits = {}
+    original_request, original_open = requests.Session.request, urllib.urlopen
+
+    def circuit(url):
+        hostname = urlsplit(url).hostname
+        if not hostname:
+            return None
+        return circuits.setdefault(hostname, PriceCircuit(config))
+
+    def request(session, method, url, *args, **kwargs):
+        gate = circuit(url) if method.upper() == "GET" and not kwargs.get("stream") else None
+        if gate is None:
+            return original_request(session, method, url, *args, **kwargs)
+
+        def send(*inner_args, **inner_kwargs):
+            response = original_request(session, method, url, *inner_args, **inner_kwargs)
+            if response.status_code == 429 or 500 <= response.status_code <= 599:
+                raise requests.HTTPError("transient provider response", response=response)
+            return response
+
+        try:
+            return gate.call(send, *args, **kwargs)
+        except ProviderCircuitOpen as error:
+            raise requests.ConnectionError(str(error)) from error
+        except requests.HTTPError as error:
+            if error.response is not None:
+                return error.response
+            raise
+
+    def urlopen(url, data=None, timeout=None, *args, **kwargs):
+        address = url.full_url if isinstance(url, urllib.Request) else url
+        method = url.get_method() if isinstance(url, urllib.Request) else "GET"
+        gate = circuit(address) if method == "GET" and data is None else None
+        if gate is None or args:
+            if timeout is None:
+                return original_open(url, data, *args, **kwargs)
+            return original_open(url, data, timeout, *args, **kwargs)
+        try:
+            return gate.call(original_open, url, data, timeout=timeout, **kwargs)
+        except ProviderCircuitOpen as error:
+            raise urlerror.URLError(str(error)) from error
+
+    requests.Session.request = request
+    urllib.urlopen = urlopen
+    return circuits

@@ -175,7 +175,7 @@ STAGES = (
 )
 
 
-def _execute(context, stages=STAGES, *, prior=None):
+def _execute(context, stages=STAGES, *, prior=None, checkpoint=None):
     results = dict(prior or {})
     for stage in stages:
         start = perf_counter()
@@ -213,6 +213,8 @@ def _execute(context, stages=STAGES, *, prior=None):
                                "execution": execution,
                                "blocked_by": failed_dependencies,
                                "seconds": round(perf_counter() - start, 3)}
+        if checkpoint is not None:
+            checkpoint(results)
     return results
 
 

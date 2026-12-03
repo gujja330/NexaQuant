@@ -46,15 +46,17 @@ def simulate(opening, portfolio, diff, episodes, market, asof, session, previous
         if ticker in seen:
             raise ValueError("duplicate portfolio instruction")
         seen.add(ticker)
-        if action == "HOLD":
-            continue
-        if action not in {"OPEN", "INCREASE", "CLOSE", "DECREASE"}:
+        if action not in {"HOLD", "OPEN", "INCREASE", "CLOSE", "DECREASE"}:
             raise ValueError(f"unsupported portfolio action for {ticker}")
         position = target.get(ticker, {})
         weight = position.get("weight", 0)
         if not isfinite(weight) or weight < 0 or abs(weight - instruction["new_weight"]) > 1e-5:
             raise ValueError(f"target weight or direction disagrees for {ticker}")
         quantity = shares.get(ticker, 0)
+        if action == "HOLD":
+            if not quantity or weight <= 0:
+                raise ValueError(f"HOLD requires an opening holding and positive target for {ticker}")
+            continue
         pid = opening.get("episodes", {}).get(ticker) if quantity else episodes.get(ticker)
         mark = marks.get(ticker)
         if not pid or not valid(mark):
@@ -107,17 +109,37 @@ def simulate(opening, portfolio, diff, episodes, market, asof, session, previous
                                 for symbol in ending})
 
 
-def roll_opening(book, market, previous, session, prices):
-    """Carry a certified hypothetical account into the next reviewed session."""
-    if (book.get("schema"), book.get("market"), book.get("session")) != ("aegis.shadow.simulator_book.v1", market, previous):
-        raise ValueError("simulator book does not cover the prior scheduled session")
+def roll_opening(book, market, previous, session, prices, *, recovered_sessions=(), splits=None):
+    """Carry cash and shares through a verified gap using observed marks only."""
+    accepted = book.get("session")
+    if (book.get("schema"), book.get("market")) != ("aegis.shadow.simulator_book.v1", market):
+        raise ValueError("simulator book market or schema differs")
+    if (not accepted or accepted > previous or (accepted != previous and (
+            not recovered_sessions or list(recovered_sessions) != sorted(set(recovered_sessions))
+            or not accepted < recovered_sessions[0] <= recovered_sessions[-1] == previous))):
+        raise ValueError("simulator book does not cover the prior scheduled session or verified gap")
     marks = book["ending_marks"]
-    if any(prices(symbol, previous) != mark for symbol, mark in marks.items()):
+    if any(prices(symbol, accepted) != mark for symbol, mark in marks.items()):
         raise ValueError("prior simulated mark was revised or its price basis is unverified")
+    gap_marks = {}
+    shares = dict(book["ending_shares"])
+    basis = dict(book["ending_cost_basis"])
+    if accepted < previous:
+        if set(splits or {}) - {*recovered_sessions, session}:
+            raise ValueError("reviewed simulator split date is outside the exchange schedule")
+        for day in (*recovered_sessions, session):
+            for symbol, factor in (splits or {}).get(day, {}).items():
+                shares[symbol] *= factor
+                basis[symbol] /= factor
+            if day == session:
+                break
+            gap_marks[day] = {symbol: prices(symbol, day) for symbol in book["ending_shares"]}
+        final_factors = (splits or {}).get(session, {})
+        marks = {symbol: price / final_factors.get(symbol, 1) for symbol, price in gap_marks[previous].items()}
     return {"market": market, "opening_session": previous, "mark_session": session,
-            "source": "accepted shadow simulator book", "cash": book["ending_cash"], "shares": book["ending_shares"],
-            "opening_prices": marks, "close_prices": {}, "cost_basis": book["ending_cost_basis"],
-            "episodes": book["ending_episodes"], "sectors": book["ending_sectors"]}
+            "source": "accepted shadow simulator book", "cash": book["ending_cash"], "shares": shares,
+            "opening_prices": marks, "close_prices": {}, "cost_basis": basis,
+            "episodes": book["ending_episodes"], "sectors": book["ending_sectors"], "gap_marks": gap_marks}
 
 
 def _close_at(work, market, symbol, session):
@@ -130,6 +152,49 @@ def _close_at(work, market, symbol, session):
     if not isfinite(price) or price <= 0:
         raise ValueError(f"invalid simulator mark for {symbol} on {session}")
     return price
+
+
+def verify_gap_basis(work, market, symbols, first, last, authorization=None):
+    """An observed split requires reviewed share and cost-basis continuity."""
+    if not symbols:
+        return {}
+    import pandas as pd
+
+    folder = "data/raw/india" if market == "india" else "usa/data/raw/us"
+    path = contained(work, Path(folder) / "corporate_actions.parquet")
+    if not path.is_file():
+        raise ValueError("corporate-action history unavailable for held simulator gap")
+    actions = pd.read_parquet(path, columns=["ticker", "action_date", "split_ratio"])
+    def normalize(symbol):
+        value = str(symbol).upper()
+        return value.removesuffix(".NS").removesuffix(".BO") if market == "india" else value.replace("-", ".")
+    held = {normalize(symbol): symbol for symbol in symbols}
+    if len(held) != len(symbols):
+        raise ValueError("ambiguous simulator corporate-action identities")
+    reviewed = {}
+    if authorization:
+        if ((authorization.get("schema"), authorization.get("market"), authorization.get("price_basis")) !=
+                ("aegis.shadow.simulator_splits.v1", market, "UNADJUSTED") or not authorization.get("source")
+                or authorization.get("actions_sha256") != digest(path)):
+            raise ValueError("reviewed simulator split authority or source hash mismatch")
+        for item in authorization["splits"]:
+            key = item["session"], item["ticker"]
+            if key in reviewed:
+                raise ValueError("duplicate reviewed simulator split")
+            reviewed[key] = item["ratio"]
+    applied = {}
+    for row in actions.itertuples(index=False):
+        symbol = held.get(normalize(row.ticker))
+        day = str(row.action_date)[:10]
+        if symbol and first < day <= last and float(row.split_ratio) != 0:
+            ratio = float(row.split_ratio)
+            if not isfinite(ratio) or ratio <= 0 or reviewed.get((day, symbol)) != ratio or symbol in applied.get(day, {}):
+                raise ValueError(f"simulator share basis requires split reconciliation for {row.ticker} on {row.action_date}")
+            applied.setdefault(day, {})[symbol] = ratio
+    if any(first < day <= last and symbol in symbols and applied.get(day, {}).get(symbol) != ratio
+           for (day, symbol), ratio in reviewed.items()):
+        raise ValueError("reviewed simulator split has no matching corporate-action observation")
+    return applied
 
 
 def rollover_diff(opening, portfolio, threshold_bps):
@@ -191,8 +256,14 @@ def emit(context):
             if book and book["session"] == session:
                 report = dict(book["report"], replayed_accepted_session=True)
             else:
+                splits = None
+                if book and book["session"] != previous:
+                    reviewed_splits = contained(context["storage"], Path("inputs") / market / "simulator_gap_splits.json")
+                    splits = verify_gap_basis(work, market, book["ending_shares"], book["session"], session,
+                                              _json(reviewed_splits) if reviewed_splits.is_file() else None)
                 opening = (_json(source) if book is None else roll_opening(
-                    book, market, previous, session, lambda symbol, day: _close_at(work, market, symbol, day)))
+                    book, market, previous, session, lambda symbol, day: _close_at(work, market, symbol, day),
+                    recovered_sessions=context.get("recovered_sessions", ()), splits=splits))
                 if book:
                     for ticker in set(opening["shares"]) | {row["ticker"] for row in portfolio_doc["snapshot"]["positions"]}:
                         opening["close_prices"][ticker] = _close_at(work, market, ticker, session)
@@ -203,6 +274,10 @@ def emit(context):
                                       sorted(diff_doc["instructions"], key=lambda row: row["ticker"]))
                 report = simulate(opening, portfolio_doc, diff_doc, episodes, market, asof, session,
                                   previous, *cfg, _identity(digest(costs), digest(risk)), source_id)
+                if opening.get("gap_marks"):
+                    report["gap_marks_without_fills"] = opening["gap_marks"]
+                if splits:
+                    report["reviewed_gap_splits"] = splits
                 prior_ids = set(book["accepted_transaction_ids"]) if book else set()
                 today = set(report["fill_ids"])
                 if prior_ids & today:

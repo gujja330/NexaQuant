@@ -2,10 +2,12 @@
 import ast
 from importlib.metadata import version
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 import sys
 
 from scripts.aegis_local_state import contained, digest
+from scripts.aegis_shadow.freshness import refresh_due
 from scripts.aegis_shadow.pipeline import _atomic, _json
 
 
@@ -22,6 +24,10 @@ def regime_cache(context, binding):
                 "packages": {name: version(name) for name in ("pandas", "pyarrow")},
                 "files": {path.relative_to(work).as_posix(): digest(path) if path.is_file() else None
                           for path in files}}
+    dependencies = context.get("dependency_identity", {})
+    identity["bootstrap_sources"] = {path: checksum for path, checksum in dependencies.get("source_config", {}).items()
+                                     if path.endswith(".py")}
+    identity["calendar"] = context.get("env", {}).get("AEGIS_NEW_WORKER_CALENDAR")
     receipt = contained(work, Path(".shadow-regime-cache.json"))
     output = contained(work, Path(binding.outputs[0]))
     return receipt, output, identity
@@ -48,3 +54,27 @@ def seal_regime(cache, market, session):
     if not valid_regime(output, market, session):
         raise ValueError("market regime lacks the completed-session benchmark observation")
     _atomic(receipt.parent, receipt.name, json.dumps({"identity": identity, "output_sha256": digest(output)}).encode())
+
+
+def price_identity(context, binding):
+    live = context.get("dependency_identity")
+    if live is None:
+        return None
+    return {"schema": "aegis.stage.prices.v1", "market": context["market"], "session": context["session"],
+            "command": list(binding.command), "policy": context["provider_policy"], "upstream": live}
+
+
+def reuse_prices(receipt, identity, artifacts, max_age):
+    if identity is None or not artifacts:
+        return False
+    try:
+        saved = _json(receipt)
+        return (saved["identity"] == identity and not refresh_due(max_age, saved["observed_utc"], datetime.now(timezone.utc))
+                and saved["artifacts"] == artifacts())
+    except (KeyError, OSError, TypeError, ValueError):
+        return False
+
+
+def seal_prices(receipt, identity, artifacts):
+    _atomic(receipt.parent, receipt.name, json.dumps({"identity": identity, "artifacts": artifacts(),
+                              "observed_utc": datetime.now(timezone.utc).isoformat()}, sort_keys=True).encode())

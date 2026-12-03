@@ -2,10 +2,17 @@
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
+import sys
 from zoneinfo import ZoneInfo
 
 from scripts.aegis_local_state import contained
 from scripts.aegis_shadow.pipeline import _json
+
+
+def report_date(clock, calendar):
+    # Several inherited Windows stages emit date.today()-named outputs.
+    local = clock.astimezone() if sys.platform == "win32" else clock.astimezone(calendar.timezone)
+    return local.date().isoformat()
 
 
 @dataclass(frozen=True)
@@ -36,10 +43,15 @@ class ExchangeCalendar:
 
 def exchange_calendar(market, storage=None):
     zone = ZoneInfo({"india": "Asia/Kolkata", "usa": "America/New_York"}[market])
+    reviewed = []
     if storage is not None:
-        path = contained(storage, Path("inputs") / market / "exchange_calendar.json")
-        if path.is_file():
-            evidence = _json(path)
+        private = Path("inputs") / market
+        path = contained(storage, private / "exchange_calendar.json")
+        fragments = contained(storage, private / "exchange_calendars")
+        for candidate in (path, *sorted(fragments.glob("*.json"))):
+            if not candidate.is_file():
+                continue
+            evidence = _json(contained(storage, candidate.relative_to(storage.resolve(strict=True))))
             if (evidence.get("schema") != "aegis.exchange_calendar.v1" or evidence.get("market") != market
                     or evidence.get("timezone") != zone.key or not str(evidence.get("source") or "").strip()):
                 raise ValueError("exchange schedule identity or source is invalid")
@@ -50,9 +62,20 @@ def exchange_calendar(market, storage=None):
                 if day in closes or not start <= day <= end or close.utcoffset() is not None:
                     raise ValueError("duplicate or invalid exchange session")
                 closes[day] = close
-            if not closes:
+            if not closes or start > end:
                 raise ValueError("reviewed exchange schedule is empty")
-            return ExchangeCalendar(zone, start, end, closes)
+            reviewed.append(ExchangeCalendar(zone, start, end, closes))
+    if reviewed:
+        ordered = sorted(reviewed, key=lambda item: item.start)
+        first = ordered[0]
+        closes = dict(first.closes)
+        end = first.end
+        for fragment in ordered[1:]:
+            if fragment.start != end + timedelta(days=1):
+                raise ValueError("reviewed exchange calendar fragments must be consecutive without overlaps")
+            closes.update(fragment.closes)
+            end = fragment.end
+        return ExchangeCalendar(zone, first.start, end, closes)
     from backend.research.evidence.trading_calendars import NYSE_EARLY_CLOSES, NYSE_HOLIDAYS
     from scripts.check_data_freshness import NSE_HOLIDAYS_2026
 

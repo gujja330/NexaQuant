@@ -93,7 +93,7 @@ def calculate(work, market, asof, session, previous, next_session=None, *, obser
             prior_level = None
             anchor_session, anchor_close = None, None
             authority_revision = None
-            if prior and prior_session not in {session, previous} and policy["monotonic"]:
+            if prior and prior_session not in {session, previous}:
                 from scripts.aegis_shadow.recover_daily import _complete_bars
                 from scripts.aegis_shadow.risk_intervals import resolve
 
@@ -106,6 +106,24 @@ def calculate(work, market, asof, session, previous, next_session=None, *, obser
                     raise ValueError("authorized gap stop has no verified current price basis")
                 prior_level, anchor_session, anchor_close = authority["stop"], session, close
                 authority_revision = authority["revision_id"]
+                trailing = authority.get("trailing")
+                if trailing:
+                    from backend.research._paths import price_parquet_path
+
+                    recovery = _json(contained(work, Path(".shadow-recovery-result.json")))
+                    reconstructed = recovery.get("trailing_levels", {}).get(pid, {}).get(previous, {})
+                    ticker = episode.ticker.removesuffix(".NS").removesuffix(".BO") if market == "india" else episode.ticker
+                    bar_path = price_parquet_path(work, market, ticker)
+                    if (recovery.get("market") != market or recovery.get("completed_through") != previous
+                            or recovery.get("pending") or reconstructed.get("revision_id") != authority_revision
+                            or not reconstructed.get("trailing_authorized")
+                            or trailing.get("method") != "AUTHORIZED_ATR_V1"
+                            or trailing.get("policy_sha256") != digest(config)
+                            or bar_path is None
+                            or trailing.get("ohlcv_sha256") != digest(contained(work, bar_path.relative_to(work)))
+                            or not _price(reconstructed.get("next_stop_proposal"))):
+                        raise ValueError("reconstructed trailing stop is not authorized for the current session")
+                    prior_level = reconstructed["next_stop_proposal"]
             if prior and prior_session in {session, previous}:
                 if prior_session == session:
                     prior_level = prior.get("previous_authorized_stop")

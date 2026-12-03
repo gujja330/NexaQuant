@@ -72,6 +72,43 @@ def test_risk_engine_uses_only_completed_bars_and_promotes_prior_proposal(tmp_pa
     assert json.loads(output.read_text())["updates"][0] == accepted
 
 
+def test_recovered_trailing_stop_keeps_the_price_parquet_intact(tmp_path, monkeypatch):
+    import pandas as pd
+    from backend.research import opportunity_registry
+    from scripts.aegis_local_state import digest
+
+    episode = opportunity_registry.Opportunity(opportunity_id="gap", ticker="BRK.B", market="usa",
+                                               runner="R2", created_date="2026-10-30")
+    monkeypatch.setattr(opportunity_registry, "load_all", lambda _: {})
+    monkeypatch.setattr(opportunity_registry, "active_opportunities", lambda _: [episode])
+    write(tmp_path, "configs/opportunity_registry.yaml", {"risk_engine": dict(POLICY, monotonic_stops={"usa": False})})
+    config = tmp_path / "configs/opportunity_registry.yaml"
+    index = pd.bdate_range("2026-10-30", periods=20)
+    closes = list(range(100, 120))
+    path = tmp_path / "usa/data/raw/us/BRK.B_D1.parquet"
+    path.parent.mkdir(parents=True)
+    pd.DataFrame({"close": closes, "high": [value + 1 for value in closes], "low": [value - 1 for value in closes]},
+                 index=index).to_parquet(path)
+    asof, previous, session = (stamp.date().isoformat() for stamp in index[-3:])
+    checksum = digest(path)
+    calculate(tmp_path, "usa", asof, asof, None, previous, now=datetime.fromisoformat(asof + "T22:00:00+00:00"))
+    write(tmp_path, ".shadow-risk-intervals.json", {"market": "usa", "schema": "aegis.shadow.risk_intervals.v1",
+          "intervals": [{"episode_id": "gap", "ticker": "BRK.B", "stop": 100, "target": None, "price_basis": "raw",
+                         "effective_from": session, "effective_through": session, "authorized_utc": asof + "T22:00:00+00:00",
+                         "source": "fixture", "revision_id": "r1", "policy_version": "r2",
+                         "bar_source": {"sha256": checksum, "price_basis": "raw"},
+                         "trailing": {"method": "AUTHORIZED_ATR_V1", "policy_sha256": digest(config),
+                                      "ohlcv_sha256": checksum}}]})
+    write(tmp_path, ".shadow-recovery-result.json", {"market": "usa", "completed_through": previous, "pending": [],
+          "trailing_levels": {"gap": {previous: {"revision_id": "r1", "next_stop_proposal": 112,
+                                                 "trailing_authorized": True}}}})
+    calculate(tmp_path, "usa", session, session, previous)
+    risk = json.loads((tmp_path / "reports/context/dynamic_risk_usa.json").read_text())
+    assert risk["updates"][0]["new_stop"] == 112
+    assert not risk["unavailable"]
+    assert digest(path) == checksum
+
+
 def test_circuit_defers_provider_calls_until_cooldown():
     now, hits = [0], []
     circuit = PriceCircuit({"attempts": 1, "timeout_seconds": 5, "failure_threshold": 2,
@@ -105,6 +142,9 @@ def test_simulated_orders_use_prior_quantities_and_are_deterministic():
             {"commission_bps": 0, "min_slippage_bps": 0}, {"per_ticker_cap": .25, "per_sector_cap": .25}, "policy", "decision")
     results = simulate(*args)
     assert results == simulate(*args)
+    invalid_hold = dict(diff, instructions=[dict(diff["instructions"][0], action="HOLD"), diff["instructions"][1]])
+    with pytest.raises(ValueError, match="HOLD requires an opening holding"):
+        simulate(*args[:2], invalid_hold, *args[3:])
     assert results["ending_shares"] == {"BRK.B": 1, "ACN": 2}
     assert results["ending_cash"] == 700
     assert results["ending_equity"] == 1000

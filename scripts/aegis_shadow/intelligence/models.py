@@ -5,10 +5,11 @@ from statistics import mean
 
 from scripts.aegis_shadow.intelligence.lab import group, number
 
+FEATURES = ("momentum_short", "momentum_medium", "momentum_long", "relative_strength", "daily_volatility", "liquidity_proxy")
+
 
 def features(row):
-    keys = ("momentum_short", "momentum_medium", "momentum_long", "relative_strength", "daily_volatility", "liquidity_proxy")
-    values = [row.get(key) for key in keys]
+    values = [row.get(key) for key in FEATURES]
     if not all(number(value) for value in values) or min(values[-2:]) <= 0:
         return None
     values[-1] = log1p(values[-1])
@@ -25,7 +26,7 @@ def fit_predict(rows, session, minimum, *, train_before=None):
     pending = defaultdict(list)
     for row in rows:
         vector = features(row)
-        if vector is None or not row["eligible"]:
+        if vector is None or not row["eligible"] or row.get("available_on", row["session"]) > row["session"]:
             continue
         horizon = row["horizon"]
         outcome = row.get("outcome")

@@ -43,6 +43,9 @@ def rows_for_session(market, session, asof, members, histories, benchmark, versi
                              observed_on=session, available_on=asof, horizon=horizon, eligible=True,
                              universe_version=version, signal_close=bars[session]["close"],
                              price_window_sha256=price_evidence,
+                             daily_returns={current: bars[current]["close"] / bars[previous]["close"] - 1
+                                            for previous, current in zip(days, days[1:])},
+                             execution_bar=bars[session], benchmark_bar=benchmark[session],
                              benchmark_signal_close=benchmark[session]["close"], modeled_round_trip_cost=cost)
                         for horizon in horizons)
     return rows
@@ -116,6 +119,7 @@ def assemble(context, *, journal=None):
     import yaml
 
     work, market, session, asof = (context[key] for key in ("work", "market", "session", "asof"))
+    observed_on = context.get("market_observed_on", asof)
     source = contained(work, Path("reports/context/security_master_india.json" if market == "india" else "usa/reports/universe.json"))
     if not source.is_file():
         return None
@@ -150,13 +154,21 @@ def assemble(context, *, journal=None):
             rejected[symbol] = str(error)
     benchmark = _series(work, market, benchmark_id)
     calendar = sorted(day.isoformat() for day in context["calendar"].closes)
-    refreshed = rows_for_session(market, session, asof, members | held, histories, benchmark, digest(source), (5, 20, 60), cost, calendar)
+    refreshed = rows_for_session(market, session, observed_on, members | held, histories, benchmark,
+                                 digest(source), (5, 20, 60), cost, calendar)
     day = date.fromisoformat(session)
     cutoff = datetime.combine(day, context["calendar"].closes[day], context["calendar"].timezone)
     quality = quality_evidence(work, market, cutoff)
     sectors = {item["symbol"]: item.get("sector") for item in evidence["tickers"]} if market == "usa" else {}
+    target_path = contained(work, Path("reports/portfolio_v3.json" if market == "india" else "usa/reports/portfolio_v3.json"))
+    targets = _json(target_path) if target_path.is_file() else {}
+    reference_weights = {item["ticker"]: item["weight"] for item in targets.get("snapshot", {}).get("positions", [])
+                         if number(item.get("weight")) and item["weight"] >= 0} if (
+        targets.get("market"), targets.get("asof")) == (market, asof) else {}
     for row in refreshed:
         row["eligible"] = row["ticker"] in members
+        if reference_weights:
+            row["recorded_weight"] = reference_weights.get(row["ticker"], 0)
         sector = sectors.get(row["ticker"])
         if isinstance(sector, str) and sector.casefold() not in {"unknown", "", "n/a"}:
             row["sector"] = sector
@@ -177,7 +189,8 @@ def assemble(context, *, journal=None):
                                                         for item in available if item.is_file()}}
     result = {"schema": "aegis.shadow.research_panel.v1", "market": market, "benchmark_id": benchmark_id,
               "source": "Private observed membership and completed OHLCV", "minimum_observations": 30,
-              "through": session, "rejected": rejected, "capture_provenance": lineage,
-              "rows": mature(historical, histories, benchmark, calendar, session, asof)}
+              "through": session, "rejected": rejected, "capture_provenance": lineage, "calendar": calendar,
+              "paper_starting_capital": costs.get("starting_aum"),
+              "rows": mature(historical, histories, benchmark, calendar, session, observed_on)}
     _atomic(folder, path.name, json.dumps(result, sort_keys=True, indent=2, allow_nan=False).encode())
     return result

@@ -5,13 +5,14 @@ import os
 from pathlib import Path
 
 from scripts.aegis_local_state import REGISTRY, contained, digest
-from scripts.aegis_shadow.calendar import exchange_calendar
+from scripts.aegis_shadow.calendar import exchange_calendar, report_date
 from scripts.aegis_shadow.daily import _plan
 from scripts.aegis_shadow.freshness import reuse_max_age
 from scripts.aegis_shadow.operations import worker_retry
 from scripts.aegis_shadow.provider import policy as provider_policy
 from scripts.aegis_shadow.pipeline import _json
-from scripts.aegis_shadow.sandbox import launcher
+from scripts.aegis_shadow.platform import probe
+from subprocess import TimeoutExpired
 from scripts.aegis_shadow.simulated_orders import BOOK
 
 
@@ -52,7 +53,7 @@ def inspect_market(root, market, now):
             recovery = contained(root, Path(".aegis-local/unified/inputs") / market / "shadow_recovery.json")
             intervals = contained(recovery.parent, Path("risk_intervals.json")) if recovery.parent.is_dir() else None
             if not recovery.is_file() and not (intervals and intervals.is_file()):
-                errors.append(f"recovery evidence required for {len(gap)} missed sessions")
+                notices.append(f"{len(gap)} missed sessions need episode-level evidence; unresolved episodes block certification")
             elif recovery.is_file():
                 evidence = _json(recovery)
                 if (evidence.get("market"), evidence.get("last_committed"), evidence.get("sessions"),
@@ -63,7 +64,7 @@ def inspect_market(root, market, now):
                 if (authority.get("schema"), authority.get("market")) != ("aegis.shadow.risk_intervals.v1", market):
                     errors.append("risk interval schema or market disagrees")
 
-    asof = now.date().isoformat()
+    asof = report_date(now, calendar)
     bindings = {}
     stages = _plan(root, market, asof, bindings=bindings)
     for stage in stages:
@@ -99,10 +100,11 @@ def run_preflight(root, markets):
         print(f"Missing required dependencies: {', '.join(missing)}")
     failed = bool(missing)
     try:
-        launcher()
-    except RuntimeError as error:
+        probe(root)
+    except (OSError, RuntimeError, TimeoutExpired) as error:
         print(f"Worker isolation preflight failed | {error}")
         failed = True
+    infrastructure_failed = failed
     now = datetime.now(timezone.utc)
     for market in markets:
         try:
@@ -114,6 +116,6 @@ def run_preflight(root, markets):
         print(f"{market} session {latest} | {sum(stage.required for stage in stages)} required / {len(stages)} planned")
         for message in (*errors, *notices):
             print(f"  {message}")
-        print(f"{market} PREFLIGHT {'FAILED' if errors or missing else 'PASS'}")
+        print(f"{market} PREFLIGHT {'FAILED' if errors or infrastructure_failed else 'PASS'}")
         failed |= bool(errors)
     return int(failed)

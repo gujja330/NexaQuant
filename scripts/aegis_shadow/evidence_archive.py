@@ -7,7 +7,7 @@ from tempfile import NamedTemporaryFile
 
 from backend.shared.atomic_io import replace_with_retry
 from scripts.aegis_local_state import contained, digest
-from scripts.aegis_shadow.pipeline import _atomic
+from scripts.aegis_shadow.pipeline import _atomic, _json
 
 
 def _object(root, source):
@@ -66,3 +66,34 @@ def retain(storage, work, summary, artifacts):
     elif digest(target) != checksum:
         raise ValueError("historical evidence manifest checksum mismatch")
     return {"manifest": target.relative_to(storage).as_posix(), "artifacts": len(files), "rejected": rejected}
+
+
+def certified_artifacts(storage, market, sessions, relative):
+    """Read a specific market artifact from certified, checksummed history."""
+    root = contained(storage, Path("history") / market)
+    if not root.is_dir():
+        return
+    seen = set()
+    for session in sessions:
+        folder = contained(root, Path("sessions") / session)
+        for manifest in sorted(folder.glob("*.json")):
+            manifest = contained(folder, Path(manifest.name))
+            if digest(manifest) != manifest.stem:
+                raise ValueError("historical evidence manifest checksum mismatch")
+            record = _json(manifest)
+            if (record.get("runner"), record.get("market"), record.get("session"), record.get("validation_status")) != (
+                    "new", market, session, "SHADOW_CERTIFIED"):
+                continue
+            entry = record.get("files", {}).get(relative)
+            if not entry:
+                continue
+            checksum = entry["sha256"]
+            if len(checksum) != 64 or any(char not in "0123456789abcdef" for char in checksum):
+                raise ValueError("invalid archived evidence checksum")
+            if checksum in seen:
+                continue
+            artifact = contained(root, Path("objects") / checksum[:2] / checksum)
+            if digest(artifact) != checksum:
+                raise ValueError("archived recovery evidence checksum mismatch")
+            seen.add(checksum)
+            yield _json(artifact)
