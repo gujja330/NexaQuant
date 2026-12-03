@@ -1,32 +1,32 @@
 # Adaptive Recommendation Engine · v1.4 → v2.0 · Migration Guide
 
-_Generated 2026-11-25T11:36:38.977292+00:00Z · code_sha `efa01f0a4475`_
+_Generated 2026-12-03T13:11:36.694203+00:00Z · code_sha `b573f680e49a`_
 
 ## Summary
 
 - **Best model**: `v1.4_baseline_raw_confidence`
 - **Baseline**:   `v1.4_baseline_raw_confidence` (v1.4 raw confidence pass-through)
-- **Trades**: 1060 total · 742 train · 318 test
+- **Trades**: 1160 total · 812 train · 348 test
 
 ## Full metric panel (test set)
 
 | Metric              | Baseline (v1.4) | v2.0 (best) | Delta |
 |---------------------|-----------------|-------------|-------|
-| brier | 0.3613 | 0.3613 | +0.0000 |
-| log_loss | 6.0174 | 6.0174 | +0.0000 |
-| ece | 0.3280 | 0.3280 | +0.0000 |
-| auc | 0.4811 | 0.4811 | +0.0000 |
-| confidence_bias | 0.3280 | 0.3280 | +0.0000 |
-| sharpness | 0.0055 | 0.0055 | +0.0000 |
+| brier | 0.4124 | 0.4124 | +0.0000 |
+| log_loss | 8.5722 | 8.5722 | +0.0000 |
+| ece | 0.4046 | 0.4046 | +0.0000 |
+| auc | 0.4911 | 0.4911 | +0.0000 |
+| confidence_bias | 0.4046 | 0.4046 | +0.0000 |
+| sharpness | 0.0048 | 0.0048 | +0.0000 |
 | precision_at_1 | 0.0000 | 0.0000 | +0.0000 |
 | precision_at_3 | 0.6667 | 0.6667 | +0.0000 |
-| precision_at_5 | 0.8000 | 0.8000 | +0.0000 |
-| precision_at_10 | 0.5000 | 0.5000 | +0.0000 |
-| precision_at_20 | 0.3500 | 0.3500 | +0.0000 |
-| avg_win | 6.8212 | 6.8212 | +0.0000 |
-| avg_loss | -6.4379 | -6.4379 | +0.0000 |
-| expectancy | 1.3591 | 1.3591 | +0.0000 |
-| profit_factor | 1.5125 | 1.5125 | +0.0000 |
+| precision_at_5 | 0.6000 | 0.6000 | +0.0000 |
+| precision_at_10 | 0.7000 | 0.7000 | +0.0000 |
+| precision_at_20 | 0.6000 | 0.6000 | +0.0000 |
+| avg_win | 6.6286 | 6.6286 | +0.0000 |
+| avg_loss | -6.7158 | -6.7158 | +0.0000 |
+| expectancy | 0.6083 | 0.6083 | +0.0000 |
+| profit_factor | 1.2008 | 1.2008 | +0.0000 |
 
 ## Tier discrimination (Adaptive v2.0 · exit criterion)
 
@@ -35,14 +35,14 @@ Phase 2 exit criterion (PHASE2_MASTER_ROADMAP.md §6):
 
 - Verdict: **FAIL · discrimination weak**
 - Monotone decreasing: `False`
-- Top-vs-bottom spread: `-0.1544`
+- Top-vs-bottom spread: `0.1059`
 
 | Tier | n | Win rate | Predicted mean | Expectancy |
 |------|---|---------:|---------------:|-----------:|
-| **Strong-Buy** | 15 | 0.4667 | 1.0 | -0.3036 |
-| **Buy** | 47 | 0.4255 | 1.0 | -3.4093 |
-| **Hold** | 95 | 0.6316 | 0.9732 | 2.1957 |
-| **Sell** | 161 | 0.6211 | 0.85 | 2.4124 |
+| **Strong-Buy** | 17 | 0.7059 | 1.0 | 3.2961 |
+| **Buy** | 52 | 0.4231 | 1.0 | -1.7232 |
+| **Hold** | 104 | 0.5 | 1.0 | -1.2795 |
+| **Sell** | 175 | 0.6 | 0.9074 | 2.1619 |
 
 ## Feature importance (top 10)
 
