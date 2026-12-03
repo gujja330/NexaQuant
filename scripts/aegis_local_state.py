@@ -122,7 +122,9 @@ def pending_publications(storage: Path):
 
 
 def prune_workspaces(storage: Path, asof: str) -> tuple[int, int]:
-    """Delete the project copies (work/) of runs from earlier days.
+    """Delete project copies (work/) that no later run needs: every copy from
+    earlier days, and same-day copies superseded by a later run of the same
+    market (see below).
 
     CEO 2026-12-03: the C: drive filled up - every run copies the whole
     project (~0.8-1.3 GB) into .aegis-local/<run>/work and nothing ever
@@ -132,16 +134,32 @@ def prune_workspaces(storage: Path, asof: str) -> tuple[int, int]:
     whose publication is still in progress. Returns (folders, bytes freed).
     """
     removed = freed = 0
-    for folder in sorted(storage.glob("2*-*-*")):
-        work = folder / "work"
-        if not work.is_dir() or work.is_symlink():
-            continue
+    folders = sorted(storage.glob("2*-*-*"))
+    metas = {}
+    for folder in folders:
         try:
-            meta = json.loads((folder / "attempt.json").read_text(encoding="utf-8"))
+            metas[folder] = json.loads((folder / "attempt.json").read_text(encoding="utf-8"))
         except Exception:
             continue
-        if meta.get("asof") == asof:
+    for folder in folders:
+        work = folder / "work"
+        if not work.is_dir() or work.is_symlink() or folder not in metas:
             continue
+        meta = metas[folder]
+        if meta.get("asof") == asof:
+            # CEO 2026-12-03 (11 GB of same-day copies after ~10 reruns): a
+            # same-day copy goes once a LATER run of the same market exists -
+            # that later copy already carries everything reuse needs. A staged
+            # India run ("completed", used by --repeat-from-run) stays until a
+            # later run of that market has been certified or delivered.
+            later = [metas[f] for f in folders if f > folder and f in metas
+                     and metas[f].get("scope") == meta.get("scope")
+                     and metas[f].get("asof") == asof]
+            if not later:
+                continue
+            if meta.get("status") == "completed" and not any(
+                    m.get("status") in ("certified", "delivered") for m in later):
+                continue
         journal = folder / "publication.json"
         if journal.is_file():
             try:
