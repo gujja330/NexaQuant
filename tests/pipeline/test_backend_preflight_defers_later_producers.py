@@ -55,3 +55,17 @@ def test_post_production_validator_still_runs_in_full():
     block = src[src.index('"backend-final:india"'):][:200]
     assert "india/backend_validation/run.py" in block
     assert "--defer-producers" not in block
+
+
+def test_advisory_dataset_staleness_warns_not_fails(tmp_path):
+    """NSE FII/DII went 403; an advisory feed must not stop India delivery."""
+    import os, time
+    from backend.validation.freshness import FreshnessValidator
+    from backend.validation.base import Verdict
+    p = tmp_path / "flows.parquet"; p.write_bytes(b"x")
+    old = time.time() - 20 * 86400
+    os.utime(p, (old, old))
+    spec = {"name": "fii_dii_flows", "path": "flows.parquet", "freshness_sla_trading_days": 2}
+    v = FreshnessValidator(market="india")
+    assert v.validate(spec, tmp_path).verdict == Verdict.FAIL
+    assert v.validate(dict(spec, advisory_freshness=True), tmp_path).verdict == Verdict.WARNING

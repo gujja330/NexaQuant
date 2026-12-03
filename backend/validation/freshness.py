@@ -117,6 +117,19 @@ class FreshnessValidator(Validator):
                                  f"1 trading day overdue (SLA {sla_days} · currently {trading_days_old})",
                                  {"trading_days_old": trading_days_old}))
             suggested.append(f"Investigate why the producer of {dataset} hasn't refreshed")
+        elif spec.get("advisory_freshness"):
+            # CEO 2026-12-03: an optional outside feed (NSE FII/DII started
+            # answering 403) blocked the whole India delivery. A dataset marked
+            # advisory feeds no decision, so staleness is reported loudly but
+            # never stops the run; its rows keep their own dates (no stale value
+            # is presented as today's).
+            verdict = Verdict.WARNING
+            conf = 0.7
+            issues.append(Issue(Severity.WARNING,
+                                 f"{trading_days_old} trading days overdue (SLA {sla_days}) · "
+                                 f"advisory input, not used for decisions",
+                                 {"trading_days_old": trading_days_old, "advisory": True}))
+            suggested.append(f"Source of {dataset} is not refreshing; check {spec.get('producer')}")
         else:
             verdict = Verdict.FAIL
             conf = 0.3

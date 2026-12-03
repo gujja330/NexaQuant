@@ -119,6 +119,9 @@ datasets:
     producer: india/fii_dii.py
     kind: institutional_flows
     freshness_sla_trading_days: 2
+    # 2026-12-03: NSE's fiidiiTradeReact API answers 403 to scripted requests.
+    # No R2 decision reads this feed, so staleness warns instead of blocking.
+    advisory_freshness: true
     schema:
       required_columns: [ts]
     consumers: [india/run_arjuna, scripts/aegis_daily_v2 (ingest_fii_dii)]

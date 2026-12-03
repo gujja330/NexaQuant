@@ -435,9 +435,13 @@ def main() -> int:
         print(f"[dynamic_exits:{m}] mode={rep['mode']} · decisions={rep['n_decisions']} · "
               f"enforced={rep['n_enforced']} · audit_only={rep['n_audit_only']}")
         for d in rep["decisions"][:10]:
-            _line = (f"  {d['ticker']:12s} {d['event']:14s} "
-                       f"curr={d['current_price']:8.2f} stop={d['stop_price']} "
-                       f"src={d['stop_source']} trigger_date={d.get('trigger_date')}")
+            # Retired-runner closes carry no stop; a summary line must never
+            # crash a step whose closes are already decided.
+            _cur = d.get("current_price")
+            _cur = f"{_cur:8.2f}" if isinstance(_cur, (int, float)) else f"{str(_cur):>8s}"
+            _line = (f"  {str(d.get('ticker')):12s} {str(d.get('event')):14s} "
+                       f"curr={_cur} stop={d.get('stop_price')} "
+                       f"src={d.get('stop_source')} trigger_date={d.get('trigger_date')}")
             print(_line.encode("ascii", errors="replace").decode("ascii"))
     return 0
 

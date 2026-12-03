@@ -84,3 +84,21 @@ def test_retired_runner_positions_are_closed_as_governed_exits():
     assert "EXIT_RUNNER_RETIRED" in SRC and '"action": "ENFORCED"' in SRC
     d = yaml.safe_load((_ROOT / "configs" / "opportunity_registry.yaml").read_text(encoding="utf-8"))
     assert d["risk_engine"]["exit_advisor"]["close_retired_runners"] is True
+
+
+def test_summary_print_survives_retired_runner_decisions(monkeypatch, capsys):
+    """2026-12-03 run: 83 closes decided, then the summary print raised
+    KeyError('stop_price') on an EXIT_RUNNER_RETIRED row and failed the step."""
+    import sys as _sys
+    import scripts.apply_dynamic_exits as ade
+    rows = [{"ticker": "SBIN", "event": "EXIT_RUNNER_RETIRED", "action": "ENFORCED",
+             "current_price": None},
+            {"ticker": "AAPL", "event": "EXIT_DYNAMIC_TIME", "current_price": 201.5,
+             "stop_price": 190.0, "stop_source": "dynamic_risk_v2:atr"}]
+    monkeypatch.setattr(ade, "apply_market", lambda *a, **k: {
+        "mode": "enforce", "n_decisions": 2, "n_enforced": 2, "n_audit_only": 0,
+        "decisions": rows})
+    monkeypatch.setattr(_sys, "argv", ["x", "--market", "usa", "--enforce"])
+    assert ade.main() == 0
+    out = capsys.readouterr().out
+    assert "EXIT_RUNNER_RETIRED" in out and "201.50" in out
