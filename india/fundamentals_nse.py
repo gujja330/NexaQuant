@@ -16,7 +16,7 @@ Output: data/raw/india/fundamentals.parquet (quality score + raw metrics + next_
 Run:  python india/fundamentals_nse.py
 """
 import sys
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 import numpy as np
 import pandas as pd
@@ -97,6 +97,12 @@ def main():
     df = df.sort_values("quality_score", ascending=False)
     df.to_parquet(OUT)
     print(f"\n  saved {OUT}")
+    # CEO 2026-12-03 · keep every day's values, dated (the file above is
+    # only the latest snapshot and is overwritten).
+    from backend.ingest.fundamentals_history import record_snapshot
+    n = record_snapshot(ROOT, "india", df.drop(columns=["quality_score"]).to_dict("index"),
+                        date.today().isoformat())
+    print(f"  fundamentals history: +{n} changed ticker(s) recorded")
     print("\n  Top quality names (current snapshot):")
     print(df[["quality_score", "returnOnEquity", "debtToEquity", "trailingPE", "next_earnings"]].head(8).to_string())
     print("\n  NOTE: snapshot only -> use as a LIVE screen/tilt on top of momentum+low-vol, NOT a")

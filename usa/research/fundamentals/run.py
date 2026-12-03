@@ -241,6 +241,13 @@ def main() -> int:
     }
     (_USA / "reports" / "fundamentals.json").write_text(
         json.dumps(out, indent=2, default=str), encoding="utf-8")
+    # CEO 2026-12-03 · keep every day's values, dated (fundamentals.json above
+    # is only the latest snapshot and is overwritten).
+    from datetime import date as _date
+    from backend.ingest.fundamentals_history import record_snapshot
+    _n = record_snapshot(_ROOT, "usa", {k: v for k, v in result.items() if v.get("available")},
+                         _date.today().isoformat())
+    print(f"  fundamentals history: +{_n} changed ticker(s) recorded")
 
     print()
     print(f"  scored:    {len(scored)}/{len(result)}")

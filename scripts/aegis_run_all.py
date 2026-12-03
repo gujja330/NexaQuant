@@ -245,6 +245,11 @@ def main() -> int:
                 "scripts/book_study.py", "--market", market,
                 "--asof", args.asof, "--if-older-than", "5",
             ], cwd=cwd, ready=ready)
+            # CEO 2026-12-03 · dated fundamentals archive: quarterly statements
+            # in small batches (capped at 90s; never blocks - always exits 0).
+            ready = run_stage(f"fundamentals-history:{market}", [
+                "-m", "backend.ingest.fundamentals_quarterly", "--market", market,
+            ], cwd=cwd, ready=ready)
             ready = run_stage(f"contract:{market}", [
                 "-m", "backend.pipeline.contract.runner", "--market", market,
                 "--asof", args.asof, "--trigger", "manual",
