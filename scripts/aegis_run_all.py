@@ -25,7 +25,7 @@ _PYTHON = sys.executable
 sys.path.insert(0, str(_ROOT))
 
 from scripts.aegis_local_state import (
-    Attempt, RunInProgress, contained, digest, locked, note_operation, recover,
+    Attempt, RunInProgress, contained, digest, locked, note_operation, prune_workspaces, recover,
     require_clean_publication_state, state_root, validate_held_actions,
 )
 from backend.shared.out_root import subprocess_env
@@ -281,6 +281,13 @@ def main() -> int:
                     recover(_ROOT, storage)
                 if args.recover_only:
                     return 0
+                # CEO 2026-12-03 · old run copies filled the C: drive (~36 GB).
+                try:
+                    _n, _bytes = prune_workspaces(storage, args.asof)
+                    if _n:
+                        print(f"  cleaned {_n} old run copies ({_bytes / 1e9:.1f} GB freed)", flush=True)
+                except Exception as _e:
+                    print(f"  run-copy cleanup skipped: {type(_e).__name__}: {_e}", flush=True)
                 missing = [name for name in ("numpy", "pandas", "pyarrow", "openpyxl", "yaml", "requests", "yfinance")
                            if importlib.util.find_spec(name) is None]
                 if missing:

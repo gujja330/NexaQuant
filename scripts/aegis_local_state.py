@@ -121,6 +121,42 @@ def pending_publications(storage: Path):
             yield journal, data
 
 
+def prune_workspaces(storage: Path, asof: str) -> tuple[int, int]:
+    """Delete the project copies (work/) of runs from earlier days.
+
+    CEO 2026-12-03: the C: drive filled up - every run copies the whole
+    project (~0.8-1.3 GB) into .aegis-local/<run>/work and nothing ever
+    removed them (47 runs, ~36 GB). Kept: every run's records (attempt.json,
+    stages.json, receipts, publication journal and before/ backups), today's
+    copies (same-session reuse and India repeats read them), and any run
+    whose publication is still in progress. Returns (folders, bytes freed).
+    """
+    removed = freed = 0
+    for folder in sorted(storage.glob("2*-*-*")):
+        work = folder / "work"
+        if not work.is_dir() or work.is_symlink():
+            continue
+        try:
+            meta = json.loads((folder / "attempt.json").read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if meta.get("asof") == asof:
+            continue
+        journal = folder / "publication.json"
+        if journal.is_file():
+            try:
+                if json.loads(journal.read_text(encoding="utf-8")).get("status") == "publishing":
+                    continue
+            except Exception:
+                continue
+        size = sum(f.stat().st_size for f in work.rglob("*") if f.is_file())
+        shutil.rmtree(work, ignore_errors=True)
+        if not work.exists():
+            removed += 1
+            freed += size
+    return removed, freed
+
+
 def require_clean_publication_state(storage: Path) -> None:
     for journal, _ in pending_publications(storage):
         raise RuntimeError(f"Publication recovery is pending at {journal}. "
