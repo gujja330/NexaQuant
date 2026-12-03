@@ -543,12 +543,17 @@ def _run_step(step: dict) -> dict:
         # locale.getpreferredencoding() (cp1252) and mangles Unicode from
         # child scripts (regime emojis, ₹, ·, →, national flags) into
         # mojibake like â‚¹, Â·, â†’, ðŸ‡®ðŸ‡³.
-        r = subprocess.run(
+        # CEO 2026-12-03 · same-day reruns reuse byte-identical step results
+        # (backend/shared/step_memo.py; network steps never qualify).
+        from backend.shared.step_memo import run as _memo_run
+        r = _memo_run(
             _cmd,
-            cwd=str(_ROOT), capture_output=True, text=True, timeout=step_timeout,
+            cwd=_ROOT, capture_output=True, text=True, timeout=step_timeout,
             encoding="utf-8", errors="replace",
         )
         elapsed = time.time() - t0
+        if getattr(r, "memo", None):
+            print(f"  reused unchanged result from {r.memo} (every input identical)")
         # Stream stdout live to operator
         if r.stdout:
             print(r.stdout.rstrip())

@@ -1389,14 +1389,20 @@ def _run_step(step: dict, dry_run: bool = False) -> dict:
         # locale.getpreferredencoding() (cp1252) and mangles Unicode from
         # child scripts (regime emojis, ₹, ·, →, national flags) into
         # mojibake like â‚¹, Â·, â†’, ðŸ‡®ðŸ‡³.
-        r = subprocess.run(
+        # CEO 2026-12-03 · same-day reruns: a step whose every input is
+        # byte-identical to an earlier attempt today is restored, not rerun
+        # (backend/shared/step_memo.py; network steps never qualify).
+        from backend.shared.step_memo import run as _memo_run
+        r = _memo_run(
             _cmd,
-            cwd=str(_ROOT),
+            cwd=_ROOT,
             capture_output=True, text=True,
             encoding="utf-8", errors="replace",
             timeout=step_timeout,
         )
         elapsed = time.perf_counter() - t0
+        if getattr(r, "memo", None):
+            print(f"    reused unchanged result from {r.memo} (every input identical)")
         # Echo the child's stdout so operators see everything in the CI log
         for line in (r.stdout or "").splitlines():
             print(f"    | {line}")

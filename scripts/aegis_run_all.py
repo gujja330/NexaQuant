@@ -59,7 +59,16 @@ def _run(cmd: list[str], *, cwd: Path = _ROOT, timeout: int = 5400,
     print(f"  $ {' '.join(cmd)}")
     t0 = time.time()
     try:
-        result = subprocess.run(cmd, cwd=str(cwd), env=env, check=False, timeout=timeout)
+        # CEO 2026-12-03 · a stage whose every input is byte-identical to an
+        # earlier attempt today (same market) is restored, not rerun
+        # (backend/shared/step_memo.py). Stages that use the network or run
+        # per-step reuse inside themselves never qualify as a whole.
+        from backend.shared.step_memo import run as _memo_run
+        result = _memo_run(cmd, cwd=cwd, env=env, check=False, timeout=timeout)
+        if getattr(result, "memo", None):
+            print(f"  reused unchanged result from {result.memo} (every input identical)", flush=True)
+            if receipt is not None:
+                receipt["reused_from"] = result.memo
         ok = result.returncode == 0
         if receipt is not None:
             receipt["returncode"] = result.returncode
@@ -303,6 +312,8 @@ def main() -> int:
                     _n, _bytes = prune_workspaces(storage, args.asof)
                     if _n:
                         print(f"  cleaned {_n} old run copies ({_bytes / 1e9:.1f} GB freed)", flush=True)
+                    from backend.shared.step_memo import prune as _memo_prune
+                    _memo_prune(storage, args.asof)          # saved step results from other days
                 except Exception as _e:
                     print(f"  run-copy cleanup skipped: {type(_e).__name__}: {_e}", flush=True)
                 missing = [name for name in ("numpy", "pandas", "pyarrow", "openpyxl", "yaml", "requests", "yfinance")
