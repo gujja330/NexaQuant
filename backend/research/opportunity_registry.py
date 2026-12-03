@@ -197,6 +197,9 @@ def is_re_entry_blocked(existing: list, asof: str, root: Path) -> tuple:
 # Load / Save
 # ─────────────────────────────────────────────────────────────
 
+_PARSED: dict = {}
+
+
 def load_all(root: Path) -> dict:
     """Return {(market, runner, ticker): [Opportunity, ...]} in
     chronological order (event-sourced · last event per opportunity_id
@@ -205,22 +208,36 @@ def load_all(root: Path) -> dict:
     p = _registry_path(root)
     if not p.exists():
         return {}
-    # First pass · collect ALL events keyed by opportunity_id · keep latest by ts_utc
-    latest_by_id: dict = {}
-    for line in p.read_text(encoding="utf-8", errors="replace").splitlines():
-        line = line.strip()
-        if not line: continue
-        try:
-            d = json.loads(line)
-        except Exception:
-            continue
-        opp = Opportunity(**{k: d.get(k) for k in Opportunity.__dataclass_fields__.keys()})
-        oid = opp.opportunity_id or ""
-        if not oid: continue
-        prior = latest_by_id.get(oid)
-        # Keep the record with the latest ts_utc (or first-seen if ts equal)
-        if prior is None or str(opp.ts_utc) >= str(prior.ts_utc):
-            latest_by_id[oid] = opp
+    # CEO 2026-12-03 · the workbook build called this 1,727 times, re-parsing
+    # the whole event file each time (~100s). The parsed latest-event records
+    # are cached per exact file state (path, size, mtime); every call still
+    # builds fresh Opportunity objects, so callers may mutate them freely,
+    # and any write to the registry changes the key.
+    st = p.stat()
+    key = (str(p.resolve()), st.st_size, st.st_mtime_ns)
+    fields = tuple(Opportunity.__dataclass_fields__.keys())
+    records = _PARSED.get(key)
+    if records is None:
+        # First pass · collect ALL events keyed by opportunity_id · keep latest by ts_utc
+        latest: dict = {}
+        for line in p.read_text(encoding="utf-8", errors="replace").splitlines():
+            line = line.strip()
+            if not line: continue
+            try:
+                d = json.loads(line)
+            except Exception:
+                continue
+            rec = {k: d.get(k) for k in fields}
+            oid = rec.get("opportunity_id") or ""
+            if not oid: continue
+            prior = latest.get(oid)
+            # Keep the record with the latest ts_utc (or first-seen if ts equal)
+            if prior is None or str(rec.get("ts_utc")) >= str(prior.get("ts_utc")):
+                latest[oid] = rec
+        records = list(latest.items())
+        _PARSED.clear()
+        _PARSED[key] = records
+    latest_by_id: dict = {oid: Opportunity(**rec) for oid, rec in records}
     # Second pass · group by (market, runner, ticker) preserving chronological order
     out: dict = {}
     for opp in latest_by_id.values():

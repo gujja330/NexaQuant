@@ -40,6 +40,11 @@ except Exception:
 
 _ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(_ROOT))
+# CEO 2026-12-03 · the workbook stage spent most of its 7-12 minutes
+# re-reading unchanged price files and workbooks; cache them per exact file
+# state for this process (installed before the checks are imported).
+from backend.shared.read_cache import install as _install_read_cache  # noqa: E402
+_install_read_cache()
 
 from backend.delivery.telegram.command_center import (  # noqa: E402
     load_and_render, render_research_platform_message,
