@@ -255,6 +255,13 @@ def main() -> int:
             ready = run_stage(f"fundamentals-history:{market}", [
                 "-m", "backend.ingest.fundamentals_quarterly", "--market", market,
             ], cwd=cwd, ready=ready)
+            if market == "india":
+                # CEO 2026-12-03 · Nifty 500 shadow, phase 1: collect prices and
+                # apply data-derived gates to the ~270 extra names (never sent;
+                # capped at 120s; always exits 0).
+                ready = run_stage("wide-universe:india", [
+                    "-m", "backend.research.wide_universe", "--budget-seconds", "120",
+                ], cwd=cwd, ready=ready)
             ready = run_stage(f"contract:{market}", [
                 "-m", "backend.pipeline.contract.runner", "--market", market,
                 "--asof", args.asof, "--trigger", "manual",

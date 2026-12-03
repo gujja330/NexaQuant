@@ -51,7 +51,13 @@ FIELDS = {
 def universe(market: str) -> list:
     if market == "india":
         from india.data_nse import UNIVERSE
-        return sorted({s.replace(".NS", "") for s in UNIVERSE if not s.startswith("^")})
+        names = {s.replace(".NS", "") for s in UNIVERSE if not s.startswith("^")}
+        # Nifty 500 shadow names too (NSE's cached list), so their debt /
+        # interest / cash-flow gates have quarterly data.
+        wide = ROOT / "data" / "reference" / "nse" / "ind_nifty500list.csv"
+        if wide.is_file():
+            names |= set(pd.read_csv(wide)["Symbol"].astype(str))
+        return sorted(names)
     u = json.loads((ROOT / "usa" / "reports" / "universe.json").read_text(encoding="utf-8"))
     return sorted({str(t.get("symbol")) for t in (u.get("tickers") or []) if t.get("symbol")})
 
