@@ -188,7 +188,7 @@ def main() -> int:
             ready = run_stage("market-cap:india", ["-m", "india.nse_market_cap"], cwd=cwd, ready=ready)
         if not args.skip_regen:
             if market == "india":
-                ready = run_stage("regen:india:R1", ["india/recommendation_generator.py"], cwd=cwd, ready=ready)
+                # CEO 2026-12-03: R1 removed completely (retired 2026-09-01).
                 ready = run_stage("regen:india:v2", [
                     "scripts/aegis_daily_v2.py", "--continue", "--strict-local-exit",
                     "--india-only-registry", "--two-sheet-local",

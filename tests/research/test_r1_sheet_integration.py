@@ -41,16 +41,14 @@ def test_build_r1_advisory_rows_normalizes_legacy_schema(tmp_path):
     assert row[8] == "no dynamic-exit protection"
 
 
-def test_usa_never_falls_back_to_india_r1_file(tmp_path):
-    """USA must NOT read data/aegis_today.csv (India-only R1 output).
-    Regression guard: if USA loads that file → India picks land as USA picks."""
+def test_no_market_falls_back_to_removed_r1_file(tmp_path):
+    """R1 removed completely 2026-12-03: no workbook builder may read the
+    retired data/aegis_today.csv for any market."""
     import scripts.build_aegis_3sheet_workbook as builder
-    src = Path(builder.__file__).read_text(encoding="utf-8", errors="replace")
-    # The candidates block must gate the India fallback on market.lower() == "india"
-    assert 'if market.lower() == "india":' in src, (
-        "USA fallback guard missing · USA would load India's aegis_today.csv"
-    )
-    assert 'picks_candidates.append(root / "data" / "aegis_today.csv")' in src
+    from backend.delivery.sheets import workbook_five
+    for mod in (builder, workbook_five):
+        src = Path(mod.__file__).read_text(encoding="utf-8", errors="replace")
+        assert '/ "aegis_today.csv")' not in src
 
 
 def test_r1_ticker_column_rename_present():

@@ -31,32 +31,14 @@ def test_preflight_reports_missing_v3(tmp_path: Path):
     assert checks["recommendations_v3.json_exists"] is False
 
 
-def test_preflight_detects_stale_aegis_today(tmp_path: Path):
-    """India · aegis_today.csv older than 3 days = STALE."""
+def test_preflight_does_not_require_removed_r1_file(tmp_path: Path):
+    """R1 removed completely 2026-12-03: India pre-flight passes with no
+    data/aegis_today.csv at all, and never inspects that file."""
     (tmp_path / "reports").mkdir()
-    (tmp_path / "data").mkdir()
-    # Fresh v3 (so that check passes)
     (tmp_path / "reports" / "recommendations_v3.json").write_text("{}")
-    # Stale aegis_today.csv (Generated=2026-07-01 for asof=2026-08-14 = 44 days stale)
-    (tmp_path / "data" / "aegis_today.csv").write_text(
-        "Generated,Profile,Stock\n2026-07-01,X,Y\n"
-    )
-    ok, checks = _preflight(tmp_path, "india", "2026-08-14")
-    assert not ok
-    assert checks.get("aegis_today.csv_STALE") is True
-    assert checks.get("aegis_today.csv_age_days") == 44
-
-
-def test_preflight_passes_when_all_inputs_fresh(tmp_path: Path):
-    """Everything present + fresh · pre-flight OK."""
-    (tmp_path / "reports").mkdir()
-    (tmp_path / "data").mkdir()
-    (tmp_path / "reports" / "recommendations_v3.json").write_text("{}")
-    (tmp_path / "data" / "aegis_today.csv").write_text(
-        "Generated,Profile\n2026-08-14,X\n"
-    )
     ok, checks = _preflight(tmp_path, "india", "2026-08-14")
     assert ok
+    assert not any("aegis_today" in k for k in checks)
     assert checks["backend.research_importable"] is True
 
 

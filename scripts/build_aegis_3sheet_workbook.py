@@ -1080,8 +1080,7 @@ def _emit_investments_sheet_first(wb, market: str, root: Path, asof: str,
     # Load R1 picks (same logic as R1 advisory sheet)
     r1_picks: list[dict] = []
     picks_candidates = [root / "data" / f"aegis_today_{market.lower()}.csv"]
-    if market.lower() == "india":
-        picks_candidates.append(root / "data" / "aegis_today.csv")
+    # (removed 2026-12-03) no fallback to the retired R1 file data/aegis_today.csv
     for picks_path in picks_candidates:
         if not picks_path.exists(): continue
         try:
@@ -1191,8 +1190,7 @@ def _emit_r1_advisory_sheet(wb, market: str, root: Path, asof: str) -> None:
     # USA MUST NOT (that file is India's daily R1 output · loading it into USA
     # would misattribute India picks as USA · verified 2026-09-03).
     picks_candidates = [root / "data" / f"aegis_today_{market.lower()}.csv"]
-    if market.lower() == "india":
-        picks_candidates.append(root / "data" / "aegis_today.csv")
+    # (removed 2026-12-03) no fallback to the retired R1 file data/aegis_today.csv
     for picks_path in picks_candidates:
         if not picks_path.exists(): continue
         try:

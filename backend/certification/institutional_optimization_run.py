@@ -168,23 +168,8 @@ def main() -> int:
         payload["recommendations"] = recs
         payload["investor_actionable_engine"] = "aegis.recommendation.investor_actionable.v1"
 
-        # v3.0 Option D: re-run Runner 1 validation after percentile (India-only).
-        if args.market == "india":
-            try:
-                from backend.recommendation.validation_layer import build_validation_report
-                from backend.recommendation.validation_layer.engine import enrich_recs_with_validation
-                r1_csv = _ROOT / "data" / "aegis_today.csv"
-                enrich_recs_with_validation(recs, r1_csv)
-                v_report = build_validation_report(recs, r1_csv)
-                payload["runner1_validation"] = {k: v for k, v in v_report.items()
-                                                       if k != "per_rec_validation"}
-                ac = v_report.get("agreement_counts", {})
-                print(f"[runner1_validation:india] post-percentile consensus="
-                      f"{v_report.get('consensus_pct')}% · agree={ac.get('AGREE', 0)} · "
-                      f"disagree={ac.get('DISAGREE', 0)} · "
-                      f"orphans={len(v_report.get('runner1_orphans', []))}")
-            except Exception as _e:
-                print(f"[runner1_validation:india] re-run failed · {type(_e).__name__}: {_e}")
+        # (removed 2026-12-03) Runner 1 validation re-run: R1 removed completely.
+        payload.pop("runner1_validation", None)
 
         # Rebuild CEO summary with post-percentile distribution + LIVE regime.
         # v3.0 FINAL Phase 9 · never surface "unknown" · treat it as null-value

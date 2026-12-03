@@ -181,8 +181,7 @@ def _r1_picks(root: Path, market: str) -> list:
     daily R1 output and loading it into USA misattributes India picks.
     """
     candidates = [root / "data" / f"aegis_today_{market.lower()}.csv"]
-    if market.lower() == "india":
-        candidates.append(root / "data" / "aegis_today.csv")
+    # (removed 2026-12-03) no fallback to the retired R1 file data/aegis_today.csv
     for p in candidates:
         if not p.exists():
             continue

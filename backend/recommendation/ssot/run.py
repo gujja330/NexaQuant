@@ -367,29 +367,8 @@ def main() -> int:
                 except Exception as _e:
                     print(f"[evidence.rolling_ic] failed · {type(_e).__name__}: {_e}")
 
-            # v3.0 Option D: Runner 1 validation layer (India-only · Runner 1
-            # runs against India universe; USA has no legacy Runner 1 today).
-            if args.market == "india":
-                try:
-                    r1_csv = _ROOT / "data" / "aegis_today.csv"
-                    enrich_recs_with_validation(recs, r1_csv)
-                    validation_report = build_validation_report(recs, r1_csv)
-                    pub["recommendations"] = recs
-                    pub["runner1_validation"] = {
-                        k: v for k, v in validation_report.items()
-                        if k != "per_rec_validation"
-                    }
-                    (reports / "runner1_validation.json").write_text(
-                        json.dumps(validation_report, indent=2, default=str,
-                                     ensure_ascii=False),
-                        encoding="utf-8")
-                    ac = validation_report.get("agreement_counts", {})
-                    print(f"[runner1_validation:india] "
-                          f"consensus={validation_report.get('consensus_pct')}% · "
-                          f"agree={ac.get('AGREE', 0)} · disagree={ac.get('DISAGREE', 0)} · "
-                          f"orphans={len(validation_report.get('runner1_orphans', []))}")
-                except Exception as _e:
-                    print(f"[runner1_validation:india] failed · {type(_e).__name__}: {_e}")
+            # (removed 2026-12-03) Runner 1 validation layer: R1 removed
+            # completely, so there is no R1 file to compare R2 against.
 
             # Persist enrichment updates before snapshot archive
             out.write_text(json.dumps(pub, indent=2, default=str, ensure_ascii=False),
@@ -471,25 +450,19 @@ def main() -> int:
             # USA delivery paper portfolio (Runner 2 only · R1 doesn't cover USA)
             ingest_runner2_picks_usa_for_date(_ROOT, asof=asof_str_rp)
         if args.market == "india":
-            # Delivery paper portfolios (both runners)
-            ingest_runner1_picks_for_date(_ROOT, asof=asof_str_rp)
+            # Delivery paper portfolio (R2). R1 removed completely 2026-12-03,
+            # with its R1-vs-R2 disagreement ledger (nothing left to compare).
             ingest_runner2_picks_for_date(_ROOT, asof=asof_str_rp)
             # Intraday ingest REMOVED 2026-07-30 · shadow-of-delivery approach
             # rejected. Real intraday engine spec in
             # docs/AEGIS_INTRADAY_ARCHITECTURE.md (ticket R004 · not built).
-            # Disagreement store + forward-outcome marking + verdict rollup
-            dis = log_daily_disagreements(_ROOT, as_of=asof_str_rp)
-            mark_forward_outcomes(_ROOT)
-            compute_disagreement_verdict(_ROOT)
             # Explainability
             compute_daily_explainability(_ROOT, as_of=asof_str_rp)
             # Historical per-year (both markets refreshed from India run)
             run_reduced_backtest(_ROOT)
             run_historical_per_year(_ROOT, "india")
             run_historical_per_year(_ROOT, "usa")
-            print(f"[research_platform:india] agreement={dis.get('agreement_pct')}% "
-                    f"disagreement={dis.get('disagreement_pct')}% "
-                    f"new_ledger_rows={dis.get('new_rows_appended')}")
+            print("[research_platform:india] R2 paper portfolio + explainability refreshed")
         # Both markets emit the unified SSoT.
         # experiment_start = first day the research platform was activated.
         # Read it from a lightweight config file · falls back to today on

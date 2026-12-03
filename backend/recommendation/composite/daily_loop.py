@@ -36,23 +36,7 @@ def _load_r2_scores(root: Path, market: str) -> dict[str, dict]:
 
 
 def _load_r1_scores(root: Path, market: str) -> dict[str, float]:
-    """R1 daily picks · from data/aegis_today.csv when preserved."""
-    import pandas as pd
-    for p in (root / f"data/aegis_today_{market}.csv",
-              root / "data/aegis_today.csv"):
-        if p.exists():
-            try:
-                df = pd.read_csv(p)
-                col = "recommendation" if "recommendation" in df.columns else "action"
-                out = {}
-                for _, r in df.iterrows():
-                    t = str(r.get("ticker", "") or "").upper().split(".", 1)[0]
-                    action = str(r.get(col, "") or "").upper()
-                    score = 0.5 if "BUY" in action else (-0.5 if "SELL" in action else 0.0)
-                    out[t] = score
-                return out
-            except Exception:
-                pass
+    """R1 was removed completely on 2026-12-03 · it contributes no scores."""
     return {}
 
 

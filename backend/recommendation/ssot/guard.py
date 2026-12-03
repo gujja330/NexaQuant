@@ -48,7 +48,6 @@ _MAX_ATTEMPTS = 3
 _ATTEMPT_TIMEOUT_S = 180        # per attempt · SSoT run should be <30s normal
 _BACKOFF_INITIAL_S = 5          # 5s · 15s · 45s (3^n)
 _BACKOFF_MULTIPLIER = 3
-_STALE_INPUT_DAYS = 3           # aegis_today.csv older than N days = STALE
 
 
 @dataclass
@@ -87,28 +86,8 @@ def _preflight(root: Path, market: str, asof: str) -> tuple[bool, dict]:
     if not v3.exists():
         ok = False
 
-    # 2. Runner 1 CSV (India only · aegis_today.csv)
-    if market == "india":
-        r1_csv = root / "data" / "aegis_today.csv"
-        checks["aegis_today.csv_exists"] = r1_csv.exists()
-        if r1_csv.exists():
-            try:
-                # Peek first data row · check date isn't too stale
-                first_data = r1_csv.read_text(encoding="utf-8",
-                                                        errors="replace").splitlines()[1]
-                gen_date = first_data.split(",")[0][:10]
-                gen_d = date.fromisoformat(gen_date)
-                today_d = date.fromisoformat(asof[:10])
-                age = (today_d - gen_d).days
-                checks["aegis_today.csv_age_days"] = age
-                if age > _STALE_INPUT_DAYS:
-                    checks["aegis_today.csv_STALE"] = True
-                    ok = False
-            except Exception as e:
-                checks["aegis_today.csv_parse_error"] = f"{type(e).__name__}: {e}"
-                ok = False
-        else:
-            ok = False
+    # 2. (removed 2026-12-03) The Runner 1 CSV is no longer an input: R1 was
+    #    removed completely, and requiring its file would block India.
 
     # 3. Position store must exist (or will be created · but the module dir must exist)
     pos_dir = reports / "position_store" / market

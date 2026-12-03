@@ -121,39 +121,11 @@ def test_usa_upstream_dates_are_consistent_with_recommendations():
     assert not errors, "\n".join(errors)
 
 
-def test_legacy_paper_csv_within_business_week():
-    """data/aegis_today.csv freshness — legacy paper portfolio input.
-
-    Rationale: the 2026-07-29 incident traced back to this CSV being 5 days
-    stale in git. If it's more than 7 calendar days behind, CI must fail.
-    (7 days accounts for long weekends + market holidays.)
-    """
-    p = _ROOT / "data" / "aegis_today.csv"
-    if not p.exists():
-        return   # not present = not a bug, this test is guardrail only
-    with p.open("r", encoding="utf-8") as f:
-        _hdr = f.readline()
-        first = f.readline().strip()
-    if not first:
-        return
-    gen_str = first.split(",", 1)[0].strip().strip('"')
-    gen = _parse_date(gen_str)
-    if gen is None:
-        return
-    # Use recommendations.json asof as "today" to keep the test deterministic
-    # regardless of wall-clock (so it doesn't false-alarm every future day
-    # when history is queried).
-    recs_asof = _load_asof(_ROOT / "reports" / "recommendations.json", "asof")
-    if recs_asof is None:
-        # Fall back to system date only when recs missing.
-        recs_asof = date.today()
-    stale_days = (recs_asof - gen).days
-    assert stale_days <= 7, (
-        f"data/aegis_today.csv Generated={gen} is {stale_days}d "
-        f"behind recommendations.json asof={recs_asof}. Legacy paper "
-        f"portfolio CSV has not been regenerated · risk of stale "
-        f"Telegram notification (see 2026-07-29 incident)."
-    )
+def test_removed_r1_file_is_not_in_live_data():
+    """R1 removed completely 2026-12-03: its daily CSV lives only in
+    archive/r1/, so nothing can read stale R1 picks as today's."""
+    assert not (_ROOT / "data" / "aegis_today.csv").exists()
+    assert (_ROOT / "archive" / "r1" / "aegis_today.csv").exists()
 
 
 def test_snapshot_for_recs_asof_exists():
