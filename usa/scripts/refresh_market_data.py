@@ -111,6 +111,12 @@ def _fetch_one(symbol: str, saved: pd.DataFrame | None = None) -> pd.DataFrame |
     if saved is not None and not saved.empty and saved.index.max() > cutoff:
         print(f"    [BASIS BLOCK] {symbol}: saved bars extend beyond the last completed session")
         return None
+    # Already holds the last completed session: a fetch could only return these
+    # same bars (see _new_bars_on_saved_basis), so skip the network call.
+    if (saved is not None and not saved.empty and saved.index.max() == cutoff
+            and saved.index.is_unique and saved.index.is_monotonic_increasing
+            and (saved["close"] > 0).all()):
+        return saved
     for attempt in range(1, MAX_RETRIES + 1):
         try:
             period = HISTORY_PERIOD
@@ -219,8 +225,9 @@ def main() -> int:
         last_date = str(df.index[-1].date())
         freshness_by_symbol[sym] = last_date
         print(f"  [{i:>2}/{len(tickers)}] {sym:<8} → {out_path.name:<22}  rows={len(df):>4}  last={last_date}  {b/1024:.1f} KB")
-        # Rate-limit-friendly throttle · adds ~46s for 918 tickers, worth it
-        time.sleep(INTER_REQUEST_SLEEP_SEC)
+        # Rate-limit-friendly throttle · only after a real provider call
+        if df is not saved:
+            time.sleep(INTER_REQUEST_SLEEP_SEC)
 
     elapsed = time.time() - t0
     print()

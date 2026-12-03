@@ -95,17 +95,27 @@ def _parse_orchestrator(root: Path) -> tuple[dict[str, list[str]], dict[str, lis
     return produces, requires
 
 
+_PY_TEXT: dict = {}
+
+
+def _py_sources(root: Path) -> list:
+    """Every .py file's text, read once per root (2026-12-03: the audit re-read
+    the whole tree for each artifact - ~200s of the India run - same result)."""
+    key = str(Path(root).resolve())
+    if key not in _PY_TEXT:
+        files = []
+        for p in root.rglob("*.py"):
+            if "__pycache__" in p.parts or "archive" in p.parts: continue
+            try:
+                files.append((str(p.relative_to(root)), p.read_text(encoding="utf-8", errors="replace")))
+            except Exception: continue
+        _PY_TEXT[key] = files
+    return _PY_TEXT[key]
+
+
 def _find_py_references(root: Path, artifact_basename: str) -> list[str]:
     """Which .py files mention this artifact filename?"""
-    hits = []
-    for p in root.rglob("*.py"):
-        if "__pycache__" in p.parts or "archive" in p.parts: continue
-        try:
-            text = p.read_text(encoding="utf-8", errors="replace")
-        except Exception: continue
-        if artifact_basename in text:
-            hits.append(str(p.relative_to(root)))
-    return hits
+    return [rel for rel, text in _py_sources(root) if artifact_basename in text]
 
 
 def _classify(rec: ArtifactRecord) -> str:

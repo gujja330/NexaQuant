@@ -100,4 +100,68 @@ def seed(root: Path, storage: Path, workspace: Path, scope: str, asof: str, own:
                 shutil.copy2(s, d)            # keeps the fetch time for the skip check
             reused.append((name, prior.name))
             del steps[name]                   # newest qualifying attempt wins
+    n = seed_prices(storage, workspace, scope, asof, own)
+    if n:
+        reused.append((f"price_bars({n})", "earlier attempts today"))
     return reused
+
+
+PRICE_DIRS = {"india": "data/raw/india", "usa": "usa/data/raw/us"}
+
+
+def _session(scope: str):
+    from datetime import datetime, timezone
+    if scope == "india":
+        from scripts.check_data_freshness import completed_nse_session
+        return completed_nse_session()          # honours the run's pinned session
+    from backend.research.evidence.trading_calendars import completed_nyse_session
+    return completed_nyse_session(datetime.now(timezone.utc))
+
+
+def _extends(prior, mine) -> bool:
+    """prior = mine + later sessions, with every shared row identical."""
+    if mine is None or mine.empty:
+        return False
+    if not (prior.index.is_unique and prior.index.is_monotonic_increasing):
+        return False
+    if prior.index.max() <= mine.index.max() or list(prior.columns) != list(mine.columns):
+        return False
+    head = prior.loc[prior.index <= mine.index.max()]
+    return len(head) == len(mine) and head.index.equals(mine.index) and head.equals(mine)
+
+
+def seed_prices(storage: Path, workspace: Path, scope: str, asof: str, own: str) -> int:
+    """Carry daily bars an earlier attempt today already downloaded.
+
+    CEO 2026-12-03 (five reruns in a day): a failed attempt publishes nothing,
+    so each rerun downloaded every ticker again. A file is taken only when it
+    extends this run's saved history unchanged and ends no later than the
+    completed session this run uses; anything else is left for the refresh."""
+    import pandas as pd
+    rel = PRICE_DIRS.get(scope)
+    if not rel:
+        return 0
+    try:
+        session = pd.Timestamp(_session(scope))
+    except Exception:
+        return 0
+    done = set()
+    for prior in _prior_attempts(storage, scope, asof, own):
+        for src in sorted((prior / "work" / rel).glob("*_D1.parquet")):
+            if src.name in done:
+                continue
+            dst = workspace / rel / src.name
+            try:
+                theirs = pd.read_parquet(src)
+                if theirs.empty or pd.Timestamp(theirs.index.max()) > session:
+                    continue
+                mine = pd.read_parquet(dst) if dst.is_file() else None
+                if not _extends(theirs, mine):
+                    continue
+            except Exception:
+                continue
+            tmp = dst.with_suffix(".reuse.tmp")
+            shutil.copy2(src, tmp)
+            tmp.replace(dst)
+            done.add(src.name)
+    return len(done)

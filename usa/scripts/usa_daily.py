@@ -596,7 +596,9 @@ def main() -> int:
             break
 
     total_elapsed = round(time.time() - t_total, 2)
-    n_ok  = sum(1 for r in results if r["verdict"] == "SUCCESS")
+    # A same-session reuse (SUCCESS_CACHED) is a success, not an optional failure.
+    _OK_VERDICTS = {"SUCCESS", "SUCCESS_CACHED", "SUCCESS_NO_REFRESH"}
+    n_ok  = sum(1 for r in results if r["verdict"] in _OK_VERDICTS)
 
     # Exit-code logic (fixed): the pipeline is green as long as every
     # non-optional step succeeded. Optional-step failures are logged but
@@ -606,12 +608,12 @@ def main() -> int:
     step_by_name = {s["name"]: s for s in STEPS}
     required_failures = [
         r for r in results
-        if r["verdict"] != "SUCCESS"
+        if r["verdict"] not in _OK_VERDICTS
         and not step_by_name.get(r["name"], {}).get("optional")
     ]
     optional_failures = [
         r for r in results
-        if r["verdict"] != "SUCCESS"
+        if r["verdict"] not in _OK_VERDICTS
         and step_by_name.get(r["name"], {}).get("optional")
     ]
 
@@ -635,7 +637,7 @@ def main() -> int:
     for r in results:
         sub = _subsystem_of(r["name"])
         d = subsystems.setdefault(sub, {"n_ok": 0, "n_fail": 0, "failures": []})
-        if r["verdict"] == "SUCCESS":
+        if r["verdict"] in _OK_VERDICTS:
             d["n_ok"] += 1
         else:
             d["n_fail"] += 1
