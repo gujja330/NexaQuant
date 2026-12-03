@@ -137,7 +137,7 @@ jobs:
             "$D/coverage_india.jsonl"        "$D/coverage_usa.jsonl" \
             "$D/clock_start_india.json"      "$D/clock_start_usa.json" \
             "$D/protocol.json" ; do
-            [ -f "$f" ] && git add "$f" || true
+            if [ -f "$f" ]; then git add "$f"; fi
           done
           if git diff --cached --quiet; then
             echo "no research artifact changes to commit"
