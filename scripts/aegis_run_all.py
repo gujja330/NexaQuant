@@ -245,6 +245,11 @@ def main() -> int:
                 "scripts/book_study.py", "--market", market,
                 "--asof", args.asof, "--if-older-than", "5",
             ], cwd=cwd, ready=ready)
+            # CEO 2026-12-03 · what each exit's stock did 5/10/20 days after the
+            # close (measurement only; always exits 0).
+            ready = run_stage(f"post-exit:{market}", [
+                "-m", "backend.research.post_exit", "--market", market,
+            ], cwd=cwd, ready=ready)
             # CEO 2026-12-03 · dated fundamentals archive: quarterly statements
             # in small batches (capped at 90s; never blocks - always exits 0).
             ready = run_stage(f"fundamentals-history:{market}", [
