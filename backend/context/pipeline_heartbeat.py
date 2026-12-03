@@ -73,6 +73,29 @@ def record_run(root: Path, market: str, asof: str) -> None:
     _save(root, data)
 
 
+def last_verified_delivery(root: Path, market: str) -> str | None:
+    """Latest date with a verified per-market Telegram delivery, or None."""
+    best = None
+    for p in (Path(root) / "reports").glob("telegram_command_center_*.jsonl"):
+        day = p.stem.rsplit("_", 1)[-1][:10]
+        if best and day <= best:
+            continue
+        try:
+            lines = p.read_text(encoding="utf-8").splitlines()
+        except Exception:
+            continue
+        for line in lines:
+            try:
+                r = json.loads(line)
+            except Exception:
+                continue
+            if (r.get("market") == market and r.get("receipt_verified") is True
+                    and r.get("telegram_ok") is True):
+                best = day
+                break
+    return best
+
+
 def check(root: Path, market: str, today_iso: str | None = None) -> dict:
     """Check for pipeline gap. Returns:
         {status: "OK"|"WARNING"|"CRITICAL",
@@ -86,6 +109,13 @@ def check(root: Path, market: str, today_iso: str | None = None) -> dict:
 
     data = _load(root)
     market_data = (data.get("markets") or {}).get(market)
+    # CEO 2026-12-03 · the heartbeat file was written only by the legacy send
+    # path, so local runs left it at 2026-08-11 and the guard reported "82
+    # trading days missed". A verified Telegram delivery is proof of a run:
+    # the later of the two is the last run.
+    delivered = last_verified_delivery(root, market)
+    if delivered and (not market_data or str(market_data.get("last_asof") or "") < delivered):
+        market_data = {"last_asof": delivered, "source": "verified delivery ledger"}
     if not market_data:
         return {
             "status": "WARNING",

@@ -46,6 +46,25 @@ def main() -> int:
     cfg = yaml.safe_load(registry_path.read_text(encoding="utf-8"))
     datasets = cfg.get("datasets") or []
 
+    # CEO 2026-12-03 · pre-flight scope. The daily orchestrator runs this
+    # check BEFORE scoring (it guards source data), but ~20 registry entries
+    # are produced LATER in that same run (macro_intel, the ai_*_narrative
+    # files, ...). Graded early, they always carry the previous run's age:
+    # after a 2+ trading-day gap the pre-flight failed, India was never
+    # promoted, and the next run started from the same stale files - a
+    # lock-in that blocked India and, through the shared macro context,
+    # USA. The orchestrator names the producers still to run; their outputs
+    # are deferred to the post-production check (backend-final:india), which
+    # validates all datasets after they exist.
+    if "--defer-producers" in sys.argv:
+        raw = sys.argv[sys.argv.index("--defer-producers") + 1]
+        later = {x.strip().replace("\\", "/") for x in raw.split(",") if x.strip()}
+        deferred = [d["name"] for d in datasets
+                    if str(d.get("producer") or "").replace("\\", "/") in later]
+        datasets = [d for d in datasets if d["name"] not in deferred]
+        print(f"  pre-flight: {len(deferred)} dataset(s) deferred to the "
+              f"post-production check (produced later this run)")
+
     pipeline = BackendValidationPipeline(
         market="india", datasets=datasets, root=_ROOT,
     )

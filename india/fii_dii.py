@@ -28,9 +28,21 @@ def fetch_latest():
     row = {"ts": datetime.now().isoformat(timespec="seconds")}
     for r in data:
         cat = r.get("category", "").strip().upper().split()[0]   # FII / DII
+        # CEO 2026-12-03 · NSE now labels it "FII/FPI"; it was stored as an
+        # FII/FPI_net column that every reader missed, so FII flow read as 0.
+        cat = "FII" if cat.startswith("FII") or cat.startswith("FPI") else cat
         row[f"{cat}_net"] = float(r.get("netValue", 0))
         row["date"] = r.get("date")
     return row
+
+
+def fii_net(df):
+    """FII net per row, whichever column NSE's label produced (FII_net or FII/FPI_net)."""
+    out = pd.Series([float("nan")] * len(df), index=df.index)
+    for col in ("FII_net", "FII/FPI_net", "FPI_net"):
+        if col in df.columns:
+            out = out.fillna(pd.to_numeric(df[col], errors="coerce"))
+    return out
 
 
 def flow_signal(window=5):
@@ -45,7 +57,7 @@ def flow_signal(window=5):
     # that used to crash the daily pipeline with AttributeError. Coerce
     # everything to Series so .mean() / .std() / .add() always work.
     zero_series = pd.Series([0.0] * len(df), index=df.index)
-    fii = df["FII_net"] if "FII_net" in df.columns else zero_series
+    fii = fii_net(df).fillna(0.0)
     dii = df["DII_net"] if "DII_net" in df.columns else zero_series
     combined = fii.add(dii, fill_value=0.0)
     if combined.std() == 0 or len(combined) == 0:

@@ -263,6 +263,7 @@ def _style_india_table(ws, columns, header, end, currency="INR"):
         "DYNAMIC STOP": "red", "SIGNAL EXIT": "red",
         "DYNAMIC TAKE PROFIT": "green", "TAKE PROFIT": "green",
         "TIME EXIT": "amber", "LOCK PROFIT": "amber", "ROTATE": "amber",
+        "TRAILING": "green", "LEGACY R1": "amber",
     }
     for row in ws.iter_rows(min_row=header + 1, max_row=end):
         for name, cell in zip(columns, row):

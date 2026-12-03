@@ -51,6 +51,8 @@ ADVICE_HOLD = "HOLD"
 ADVICE_DYN_STOP = "DYNAMIC STOP"
 ADVICE_DYN_TP = "DYNAMIC TAKE PROFIT"
 ADVICE_TIME = "TIME EXIT"
+ADVICE_TRAIL = "TRAILING"
+ADVICE_LEGACY = "LEGACY R1"
 
 DEFAULTS = {
     "enabled": {"india": True, "usa": True},
@@ -218,6 +220,18 @@ def advise(row: dict, views: dict, held: set, cfg: dict) -> dict:
                        "%.1f" % mine if mine is not None else "n/a"),
                     "suggested_stop": None}
 
+    # 5 · target already passed and still held: say WHY it is held.
+    # CEO 2026-11-27 - "TARGET EXCEEDED still in CURRENT is really
+    # surprising". A bare HOLD beside TARGET EXCEEDED reads as a mistake;
+    # the position is held because its stop trails the price and locks the
+    # gain, and the row now says so. No decision changes here.
+    if cur and target and entry and cur >= target > 0 and stop and stop > 0:
+        locked = (stop / entry - 1) * 100
+        return {"exit_advice": ADVICE_TRAIL,
+                "exit_advice_detail": "target %.2f passed · stop %.2f locks %+.1f%% · "
+                "exits if the stop is hit" % (target, stop, locked),
+                "suggested_stop": None}
+
     return {"exit_advice": ADVICE_HOLD, "exit_advice_detail": "",
             "suggested_stop": None}
 
@@ -261,18 +275,31 @@ def _dynamic(row: dict, dcfg: dict, root: Path, market: str, asof: str):
     _note = ("" if not (_er >= _er_min and cur > entry) else
              " · STRONG TREND (efficiency %.2f) - holding longer is your call, "
              "trail it at %.2f" % (_er, max(sl, cur - 2 * _atr)))
+    # CEO 2026-12-03 · point-in-time evidence (idea from the retired _new
+    # pipeline): everything the call used, so any enforced close can be
+    # re-derived later from the same bars.
+    _window = df[df.index <= ed].tail(21)
+    evidence = {
+        "entry_date": ed, "entry_reference": round(entry, 4), "mark": round(cur, 4),
+        "mark_session": str(asof)[:10] if asof else (str(df.index[-1])[:10] if len(df) else None),
+        "sigma_daily": round(float(sigma), 6),
+        "sigma_window": [str(_window.index[0])[:10], str(_window.index[-1])[:10]] if len(_window) else None,
+        "h": h, "k_sl": float(dcfg.get("k_sl", 1.0)), "k_tp": float(dcfg.get("k_tp", 1.0)),
+        "stop": round(sl, 4), "target": round(tp, 4), "bars_held": bars_held,
+        "efficiency_ratio": round(float(_er), 4), "params_source": dcfg.get("params_source"),
+    }
     if cur <= sl:
-        return {"exit_advice": ADVICE_DYN_STOP,
+        return {"exit_advice": ADVICE_DYN_STOP, "evidence": evidence,
                 "exit_advice_detail": "at %+.1f%% · below its volatility stop %.2f "
                 "(%+.1f%%, 1.0 sigma x sqrt(%dd))" % (pct(cur), sl, pct(sl), h),
                 "suggested_stop": round(sl, 4)}
     if cur >= tp:
-        return {"exit_advice": ADVICE_DYN_TP,
+        return {"exit_advice": ADVICE_DYN_TP, "evidence": evidence,
                 "exit_advice_detail": "at %+.1f%% · reached its volatility target %.2f "
                 "(%+.1f%%) · book it%s" % (pct(cur), tp, pct(tp), _note),
                 "suggested_stop": None}
     if bars_held >= h:
-        return {"exit_advice": ADVICE_TIME,
+        return {"exit_advice": ADVICE_TIME, "evidence": evidence,
                 "exit_advice_detail": "%d trading days held, horizon %dd · "
                 "barriers %+.1f%% / %+.1f%% never hit · free the capital%s"
                 % (bars_held, h, pct(sl), pct(tp), _note),
@@ -304,6 +331,24 @@ def annotate(root: Path, market: str, asof: str, rows: list) -> dict:
                     r["_dyn"] = d
             a = advise(r, views, held, cfg)
             r.pop("_dyn", None)
+            # LEGACY R1 · CEO 2026-11-27. R1 is retired; its open positions
+            # have no managed stop ("Stop Management: UNAVAILABLE") and some
+            # duplicate an R2 holding of the same stock (KOTAKBANK India;
+            # CRM, EXPD, SAIC USA). They are not hidden - the operator may
+            # really hold them - they are named for what they are.
+            if str(r.get("engine") or "").upper() == "R1" and a["exit_advice"] in (
+                    ADVICE_HOLD, ADVICE_TRAIL):
+                dup = next((x for x in rows if isinstance(x, dict) and x is not r
+                            and x.get("ticker") == r.get("ticker")
+                            and str(x.get("engine") or "").upper() == "R2"), None)
+                a = {"exit_advice": ADVICE_LEGACY,
+                     "exit_advice_detail": "retired engine, stop not managed"
+                     + (" · same stock also held under R2 since %s"
+                        % str(dup.get("entry_date"))[:10] if dup else "")
+                     + " · decide: exit, or set your own stop",
+                     "suggested_stop": None}
+            a = dict(a)
+            _ev = a.pop("evidence", None)       # evidence stays out of the workbook row
             r.update(a)
             counts[a["exit_advice"]] = counts.get(a["exit_advice"], 0) + 1
             if a["exit_advice"] != ADVICE_HOLD:
@@ -314,7 +359,8 @@ def annotate(root: Path, market: str, asof: str, rows: list) -> dict:
                 flagged.append({"ticker": r.get("ticker"),
                                 "position_id": r.get("position_id"), **a,
                                 "pnl_pct": r.get("pnl_pct"),
-                                "holding_days": r.get("holding_days")})
+                                "holding_days": r.get("holding_days"),
+                                **({"evidence": _ev} if _ev else {})})
         out = {"market": m, "asof": asof, "mode": "ADVISORY",
                "enforced": 0, "n_rows": len(rows), "counts": counts,
                "params_source": dcfg.get("params_source"),

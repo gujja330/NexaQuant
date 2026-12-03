@@ -426,7 +426,21 @@ def send_certified_workbook(market: str, asof: str, attachment: Path,
     if not verified or verified.get("message_id") != record["message_id"]:
         raise RuntimeError(f"Telegram receipt could not be read back from the ledger; reconcile {intent}")
     intent.unlink()
+    _record_heartbeat(market, asof)
     return verified
+
+
+def _record_heartbeat(market: str, asof: str) -> None:
+    """CEO 2026-12-03 · Guard 9 said "missed 82 trading days, last run
+    2026-08-11" while India had run daily. The heartbeat was recorded only by
+    the legacy send path; local runs build with --build-only and deliver
+    through send_certified_workbook, which never wrote it. A verified
+    certified delivery is the strongest proof the pipeline ran."""
+    try:
+        from backend.context.pipeline_heartbeat import record_run
+        record_run(_ROOT, market, asof)
+    except Exception as e:                       # the heartbeat must never block delivery
+        print(f"[heartbeat] record failed · {type(e).__name__}: {e}")
 
 
 def _append_delivery_ledger(record: dict) -> None:

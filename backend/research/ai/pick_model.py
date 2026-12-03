@@ -82,6 +82,32 @@ def market_series(uni: dict) -> pd.DataFrame:
                          "mkt_vol_20": mkt.rolling(20).std()})
 
 
+def ticker_features(df: pd.DataFrame, mkt_ret: pd.Series) -> pd.DataFrame:
+    """Point-in-time feature frame for one ticker - every value at row t uses
+    bars up to t only. Shared by training and live scoring so the two can
+    never compute a feature differently."""
+    c, v = df["close"].astype(float), df.get("volume")
+    r1 = c.pct_change()
+    f = pd.DataFrame(index=df.index)
+    for n in (5, 21, 63, 126, 252):
+        f["ret_%d" % n] = c / c.shift(n) - 1
+    f["vol_20"], f["vol_60"] = r1.rolling(20).std(), r1.rolling(60).std()
+    f["atr_pct"] = df["atr"] / c
+    f["dist_hi_252"] = c / c.rolling(252).max() - 1
+    f["dist_lo_252"] = c / c.rolling(252).min() - 1
+    for n in (20, 50, 200):
+        f["px_sma%d" % n] = c / c.rolling(n).mean() - 1
+    f["rsi_14"], f["er_20"] = _rsi(c), _er(c)
+    if v is not None:
+        lv = np.log1p(v.astype(float))
+        f["vol_z"] = (lv - lv.rolling(60).mean()) / lv.rolling(60).std()
+    else:
+        f["vol_z"] = np.nan
+    mr = mkt_ret.reindex(df.index)
+    f["beta_60"] = r1.rolling(60).cov(mr) / mr.rolling(60).var()
+    return f
+
+
 def build_dataset(root: Path, market: str, asof: str) -> pd.DataFrame:
     m = market.lower()
     uni = load_universe(root, m)
@@ -90,25 +116,7 @@ def build_dataset(root: Path, market: str, asof: str) -> pd.DataFrame:
     cost = R.COST_BPS.get(m, 10.0)
     rows = []
     for t, df in uni.items():
-        c, v = df["close"].astype(float), df.get("volume")
-        r1 = c.pct_change()
-        f = pd.DataFrame(index=df.index)
-        for n in (5, 21, 63, 126, 252):
-            f["ret_%d" % n] = c / c.shift(n) - 1
-        f["vol_20"], f["vol_60"] = r1.rolling(20).std(), r1.rolling(60).std()
-        f["atr_pct"] = df["atr"] / c
-        f["dist_hi_252"] = c / c.rolling(252).max() - 1
-        f["dist_lo_252"] = c / c.rolling(252).min() - 1
-        for n in (20, 50, 200):
-            f["px_sma%d" % n] = c / c.rolling(n).mean() - 1
-        f["rsi_14"], f["er_20"] = _rsi(c), _er(c)
-        if v is not None:
-            lv = np.log1p(v.astype(float))
-            f["vol_z"] = (lv - lv.rolling(60).mean()) / lv.rolling(60).std()
-        else:
-            f["vol_z"] = np.nan
-        mr = mk["mkt_ret"].reindex(df.index)
-        f["beta_60"] = r1.rolling(60).cov(mr) / mr.rolling(60).var()
+        f = ticker_features(df, mk["mkt_ret"])
         idx = list(df.index)
         o, h, l, cl = (df[k].astype(float).tolist() for k in ("open", "high", "low", "close"))
         sig, atr = df["sigma"].tolist(), df["atr"].tolist()

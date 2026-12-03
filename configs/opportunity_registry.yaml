@@ -79,6 +79,21 @@ risk_engine:
   trailing_lift_min_pct:  5.0    # only lift trailing stop when profit ≥ 5%
   high_vol_scale:         1.5    # wider stop multiplier in high-vol regimes
   high_vol_atr_pct:       3.0    # ATR% > 3.0 = high-vol regime
+  # NEW-PICK PRIORITY · CEO 2026-11-27 · backend/risk/pick_priority.py
+  # Ranks each day's NEW names so the operator can buy one or two first.
+  # The entry-class effect is read from each market's own outcome record
+  # at run time (it points opposite ways in USA and India) and applied only
+  # when both cohorts have >= min_dates entry dates. Presentation only.
+  pick_priority:
+    enabled:
+      india:          true
+      usa:            true
+    w_confidence:     0.5
+    w_momentum:       0.5
+    class_scale_pp:   5.0    # 5pp of 20-day expectancy = 1.0 of score
+    class_cap:        0.5
+    min_dates:        10
+    top_n:            2      # top picks, from distinct sectors
   # ADVISORY EXITS · CEO 2026-11-26 · backend/risk/exit_advisor.py
   # Flags only: no position is sold and no stop is moved. Enforcement is
   # not implemented and needs explicit per-market approval after
@@ -98,6 +113,20 @@ risk_engine:
     signal_exit_if_holding: [REDUCE, EXIT]
     signal_exit_actions:    [SELL, STRONG SELL, STRONG_SELL]
     static_target_take_profit: false   # entry-time targets go stale
+    # EXECUTION · actually close positions the volatility barrier flags.
+    # A strategy change under the Sprint M lock: turned on only by the CEO's
+    # verbatim "override the sprint m lock". Even when ON, a market executes
+    # only while its replay calibration is SUPPORTED (India is not).
+    # CEO 2026-12-03 verbatim "override the sprint m lock": USA ON
+    # (replay SUPPORTED 4/5 blocks; book study +2.49% vs +1.15%, severe
+    # losses 4.7% vs 14.0%). India stays OFF - its book study is NOT
+    # SUPPORTED (docs/AEGIS/BOOK_STUDY_2026-12-03.md).
+    enforce:
+      usa:                true
+      india:              false
+    # CEO 2026-12-03 "remove R1 completely": close every ACTIVE position of a
+    # retired runner (configs/aegis_retirement.yaml) in the exit stage.
+    close_retired_runners: true
     # Volatility-scaled triple barrier: stop / target at entry x exp(-/+ k sigma sqrt(h)),
     # sigma = 20-day st.dev at entry, h in trading days. From
     # scripts/exit_policy_replay.py, nested CV by entry-date block, 2026-11-26.

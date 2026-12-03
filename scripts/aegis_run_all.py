@@ -124,6 +124,36 @@ def main() -> int:
         ap.error("--repeat-from-run requires a complete India-only --stage-only run")
     if args.asof != _date.today().isoformat():
         ap.error("the live pipeline only supports today's date")
+    if args.market == "both" and not (args.preview_only or args.recover_only):
+        # CEO 2026-12-03 · `both` = India, then USA, each as its own complete
+        # run. The combined mode published once at the end, only if every
+        # market passed: USA's workspace was copied before India's fresh
+        # shared context (macro_regime, sector_rotation, ...) reached prism/,
+        # so USA's send guard blocked on 6-day-old copies - and India's good
+        # run was then neither published nor sent. The two markets also both
+        # append to shared ledgers (rank_history, the opportunity registry),
+        # which one combined publication rejects as conflicting. Sequential
+        # single-market runs are the path proven to work.
+        argv, codes = sys.argv[1:], {}
+        for market in ("india", "usa"):
+            sub, skip = [], False
+            for i, arg in enumerate(argv):
+                if skip:
+                    skip = False
+                    continue
+                if arg == "--market":
+                    sub += ["--market", market]
+                    skip = True
+                elif arg.startswith("--market="):
+                    sub.append(f"--market={market}")
+                else:
+                    sub.append(arg)
+            print("=" * 60, flush=True)
+            print(f"AEGIS BOTH · running {market.upper()} as its own run", flush=True)
+            print("=" * 60, flush=True)
+            codes[market] = subprocess.call([_PYTHON, str(Path(__file__).resolve()), *sub], cwd=_ROOT)
+        print("AEGIS BOTH · " + " · ".join(f"{m}: {'PASS' if c == 0 else 'FAIL'}" for m, c in codes.items()))
+        return int(any(codes.values()))
 
     markets = ["india", "usa"] if args.market == "both" else [args.market]
     results: list[tuple[str, str, float]] = []
@@ -191,9 +221,22 @@ def main() -> int:
             # skip is ~1s), BEFORE the contract builds the lifecycle that
             # reads it. The script exits 0 on internal error, so calibration
             # can never cost a delivery.
+            # AI SHADOW · CEO 2026-11-27. Scores every stock with the AI pick
+            # model, writes a dated paper ledger, and scores past ledgers
+            # against what happened. Retrains every 5 days. Never read by R2;
+            # exits 0 on internal error, so it can never cost a delivery.
+            ready = run_stage(f"ai-shadow:{market}", [
+                "scripts/ai_shadow.py", "--market", market, "--asof", args.asof,
+            ], cwd=cwd, ready=ready)
             ready = run_stage(f"exit-calibration:{market}", [
                 "scripts/exit_policy_replay.py", "--market", market,
                 "--asof", args.asof, "--live", "--if-older-than", "5",
+            ], cwd=cwd, ready=ready)
+            # CEO 2026-12-03 · portfolio-level exit study + forward test of
+            # the registered candidates. Research only; always exits 0.
+            ready = run_stage(f"book-study:{market}", [
+                "scripts/book_study.py", "--market", market,
+                "--asof", args.asof, "--if-older-than", "5",
             ], cwd=cwd, ready=ready)
             ready = run_stage(f"contract:{market}", [
                 "-m", "backend.pipeline.contract.runner", "--market", market,

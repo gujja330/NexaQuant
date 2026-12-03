@@ -247,7 +247,11 @@ def test_shadow_appears_only_as_a_separated_block_in_current():
         assert len(r3_cols) == 1, "more than one R3 column: %s" % r3_cols
         assert cur.index(r3_cols[0]) == cur.index("Action") + 1, (
             "R3 is not beside Action")
-        assert [h for h in cur if h and h != r3_cols[0]] ==             w2.CURRENT_COLUMNS_R2, "an R2 column was changed by the move"
+        # 2026-12-03 · both markets render the decision layout
+        # (INDIA_CURRENT_COLUMNS, 37 incl. R3); the 23-column R2 list is the
+        # retired layout, so it is no longer the contract here.
+        assert [h for h in cur if h] == w2.INDIA_CURRENT_COLUMNS, (
+            "the CURRENT header differs from the decision layout")
 
         ex = [str(c.value).strip() if c.value else ""
               for c in wb["EXIT HISTORY"][4]]

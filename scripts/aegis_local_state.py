@@ -182,7 +182,8 @@ def _protected(path: Path) -> bool:
     return path == REGISTRY or (
         path.suffix == ".jsonl"
         and (path.name.startswith(("episode_lineage_", "orphan_audit_", "quarantine_audit",
-                                  "prediction_snapshots", "lifecycle_breach_ledger_"))
+                                  "prediction_snapshots", "lifecycle_breach_ledger_",
+                                  "exit_evidence_"))
              or "position_store" in path.parts)
     )
 
@@ -216,6 +217,19 @@ class Attempt:
         self.stages = []
         self.status("attempted")
         self.baseline = self._stage()
+        # CEO 2026-12-03 · reuse provider downloads from an earlier attempt of
+        # the same market and session (seeded AFTER the baseline, so a
+        # certified run publishes them like any other fresh output).
+        self.reused = []
+        if scope in ("india", "usa"):
+            try:
+                from backend.shared.session_reuse import seed
+                self.reused = seed(root, storage, self.workspace, scope, asof, self.folder.name)
+            except Exception as error:
+                print(f"  session reuse skipped: {type(error).__name__}: {error}", flush=True)
+            if self.reused:
+                print(f"  reused {len(self.reused)} same-session download(s): "
+                      + ", ".join(sorted({name for name, _ in self.reused})), flush=True)
 
     def status(self, status: str, **details) -> None:
         _json(self.folder / "attempt.json", {

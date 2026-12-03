@@ -316,6 +316,8 @@ def adapt_flows(repo_root: Path, market: MarketProfile,
                 d = _parse_date(r.get("date") or r.get("ts"))
                 if not _within(d, cutoff): continue
                 fii = _f(r.get("FII_net"))
+                if fii is None:              # NSE's "FII/FPI" label (2026-12-03)
+                    fii = _f(r.get("FII/FPI_net"))
                 dii = _f(r.get("DII_net"))
                 if fii is not None:
                     rows.append(CanonicalFlow(

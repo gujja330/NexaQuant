@@ -133,13 +133,53 @@ def apply_market(root: Path, market: str, asof: str, enforce: bool) -> dict:
     enforced = 0
     audit_only = 0
 
+    # DYNAMIC EXIT EXECUTION · CEO 2026-11-27 "exit still did not happen".
+    # The volatility barriers (backend/risk/exit_advisor.py) only FLAGGED
+    # positions: 60 of 182 USA positions on 2026-11-27, none closed. This
+    # stage is where exits are executed - it closes in the registry BEFORE
+    # the lifecycle is built - so the same barrier is evaluated here and,
+    # when risk_engine.exit_advisor.enforce.<market> is true, a breach
+    # closes the position like any other exit (REALIZED EXIT, P&L booked).
+    # The switch defaults OFF; the barrier must also be calibration-ON for
+    # the market, so a market whose replay is NOT SUPPORTED never executes.
+    from backend.risk import exit_advisor as _ea
+
+    _ea_cfg = _ea.load_config(root)
+    _dyn_cfg = _ea.calibrate(root, market, _ea_cfg, asof)
+    _dyn_enforce = bool((_ea_cfg.get("enforce") or {}).get(market.lower(), False)
+                        and _dyn_cfg.get("enabled"))
+    _DYN_EVENTS = {_ea.ADVICE_DYN_STOP: "EXIT_DYNAMIC_STOP",
+                   _ea.ADVICE_DYN_TP: "EXIT_DYNAMIC_TARGET",
+                   _ea.ADVICE_TIME: "EXIT_DYNAMIC_TIME"}
+    dyn_enforced = 0
+    _close_retired = bool(_ea_cfg.get("close_retired_runners", False))
+    retired_closed = 0
+
     for _reg_key, opps in reg.items():
         for opp in opps:
             if opp.market.lower() != market.lower(): continue
-            if opp.runner in retired: continue      # skip retired runners
             if opp.status != "ACTIVE": continue
             pid = opp.opportunity_id      # canonical PID · not the reg dict key
             tk = str(opp.ticker or "").upper().removesuffix(".NS").removesuffix(".BO")
+            if opp.runner in retired:
+                # CEO 2026-12-03 ("override the sprint m lock" · "remove R1
+                # completely"): a retired runner's positions were hidden
+                # since 2026-09-01 but stayed ACTIVE with no managed stop -
+                # 16 India + 17 USA. They are closed like any governed exit,
+                # recorded as ENFORCED so the publication guard can verify it.
+                # Retired runners stay out of production P&L by retirement.
+                if enforce and _close_retired and tk not in unavailable:
+                    _px = _close_on_or_before(root, tk, market, asof)
+                    _why = (f"EXIT_RUNNER_RETIRED · {opp.runner} retired 2026-09-01 · "
+                            f"closed on CEO instruction 2026-12-03 · enforced_on={asof}")
+                    decisions.append({"opportunity_id": pid, "ticker": tk, "runner": opp.runner,
+                                      "entry_date": opp.created_date, "current_price": _px,
+                                      "event": "EXIT_RUNNER_RETIRED", "reason": _why,
+                                      "trigger_date": asof, "asof": asof, "action": "ENFORCED"})
+                    oreg.close(root, pid, asof, reason=_why)
+                    enforced += 1
+                    retired_closed += 1
+                continue
             if tk in unavailable:
                 decisions.append({"opportunity_id": pid, "ticker": tk, "runner": opp.runner,
                                   "action": "SKIP", "asof": asof,
@@ -223,6 +263,22 @@ def apply_market(root: Path, market: str, asof: str, enforce: bool) -> dict:
                 trigger_price = current_price
                 trigger_date = asof
 
+            _dyn_event = False
+            _dyn_evidence = None
+            if event is None and _dyn_enforce:
+                _entry_ref = _close_on_or_before(root, tk, market, entry_dt)
+                _adv = _ea._dynamic({"ticker": tk, "entry_price": _entry_ref,
+                                     "current_price": current_price,
+                                     "entry_date": entry_dt},
+                                    _dyn_cfg, root, market, price_session) if _entry_ref else None
+                if _adv and _adv["exit_advice"] in _DYN_EVENTS:
+                    _dyn_evidence = _adv.get("evidence")
+                    event = _DYN_EVENTS[_adv["exit_advice"]]
+                    reason = "%s · %s" % (_adv["exit_advice"], _adv["exit_advice_detail"])
+                    trigger_price = current_price
+                    trigger_date = asof
+                    _dyn_event = True
+
             # CEO 2026-09-01 final closure invariant: enforcement is ONLY
             # authorized when the stop comes from the AUTHORITATIVE dynamic
             # engine (dynamic_risk_v2). If we fell back to rec.entry_zone
@@ -230,7 +286,9 @@ def apply_market(root: Path, market: str, asof: str, enforce: bool) -> dict:
             # be substituting a hardcoded stop where the dynamic engine
             # had no data. Instead we emit an audit-only decision + record
             # the reason so the operator can see the coverage gap.
-            _authoritative = stop_source.startswith("dynamic_risk_v2:")
+            # The volatility barrier is computed from price bars, never from a
+            # fallback stop, so it is authoritative on its own.
+            _authoritative = stop_source.startswith("dynamic_risk_v2:") or _dyn_event
             _would_enforce = enforce and _authoritative
             entry_reference = (_close_on_or_before(root, tk, market, entry_dt)
                                if market == "india" or event is not None else None)
@@ -290,6 +348,7 @@ def apply_market(root: Path, market: str, asof: str, enforce: bool) -> dict:
                 "trigger_date": trigger_date,
                 "asof": asof,
                 **evidence,
+                **({"dynamic_evidence": _dyn_evidence} if _dyn_evidence else {}),
                 "action": (
                     "ENFORCED" if _would_enforce
                     else ("AUDIT_ONLY_NON_AUTHORITATIVE" if enforce
@@ -304,8 +363,25 @@ def apply_market(root: Path, market: str, asof: str, enforce: bool) -> dict:
                     f"{event} · evaluated {trigger_date} · price_asof={price_basis_date} · "
                     f"stop_source={stop_source} · enforced_on={asof}"
                 )
+                if _dyn_evidence:
+                    # CEO 2026-12-03 · append-only point-in-time evidence for
+                    # every enforced dynamic close; its hash goes into the
+                    # registry reason so the two can be matched forever.
+                    import hashlib as _hl
+                    _rec = {"position_id": pid, "ticker": tk, "market": market.lower(),
+                            "event": event, "closed_on": asof, "price_basis_date": price_basis_date,
+                            **_dyn_evidence}
+                    _rec["evidence_sha"] = _hl.sha256(json.dumps(_rec, sort_keys=True, default=str)
+                                                      .encode("utf-8")).hexdigest()[:16]
+                    _led = root / "reports" / "context" / f"exit_evidence_{market.lower()}.jsonl"
+                    _led.parent.mkdir(parents=True, exist_ok=True)
+                    with _led.open("a", encoding="utf-8") as _fh:
+                        _fh.write(json.dumps(_rec, sort_keys=True, default=str))
+                        _fh.write(chr(10))
+                    close_reason += f" · evidence={_rec['evidence_sha']}"
                 oreg.close(root, pid, asof, reason=close_reason)
                 enforced += 1
+                dyn_enforced += int(_dyn_event)
             elif enforce:
                 # Enforce mode was requested but this decision falls back
                 # to non-authoritative stop · treat as audit-only
@@ -320,6 +396,9 @@ def apply_market(root: Path, market: str, asof: str, enforce: bool) -> dict:
         "mode": "enforce" if enforce else "audit_only",
         "n_decisions": len(decisions),
         "n_enforced": enforced,
+        "dynamic_enforcement": "ON" if _dyn_enforce else "OFF",
+        "n_retired_runner_closed": retired_closed,
+        "n_dynamic_enforced": dyn_enforced,
         "n_audit_only": audit_only,
         "n_dynamic_stops_available": len(dynamic_stops),
         "n_rec_lookup": len(rec_lookup),

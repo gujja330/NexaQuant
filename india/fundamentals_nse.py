@@ -34,12 +34,24 @@ METRICS = {"returnOnEquity": +1, "profitMargins": +1, "earningsGrowth": +1,
 
 def pull():
     import yfinance as yf
-    rows = {}
+    from backend.ingest.nse_symbols import resolve
+    from backend.ingest.ticker_health import yahoo_symbol
+    rows, renamed, gone = {}, [], []
     for sym in UNIVERSE:
         if sym.startswith("^"):
             continue
+        # CEO 2026-12-03 · resolve the symbol against NSE's own lists before
+        # asking Yahoo: renamed names are fetched under today's symbol (row
+        # key unchanged), names NSE no longer lists are skipped and reported.
+        bare = sym.replace(".NS", "")
+        provider = yahoo_symbol(ROOT, "india", bare)
+        if resolve(ROOT, provider.replace(".NS", ""))[1] == "NOT_LISTED":
+            gone.append(bare)
+            continue
+        if provider != sym:
+            renamed.append(f"{bare}->{provider.replace('.NS', '')}")
         try:
-            t = yf.Ticker(sym)
+            t = yf.Ticker(provider)
             i = t.info
             rec = {m: i.get(m) for m in METRICS}
             rec.update(eps_snapshot(i, datetime.now(timezone.utc).isoformat()))
@@ -59,6 +71,10 @@ def pull():
                   f"PE={rec.get('trailingPE')}  next_earn={nxt}")
         except Exception as e:
             print(f"  ! {sym}: {e}")
+    if renamed:
+        print(f"  symbols renamed on NSE (fetched under new symbol): {', '.join(renamed)}")
+    if gone:
+        print(f"  NOT LISTED on NSE (merged/delisted · review universe): {', '.join(gone)}")
     return pd.DataFrame(rows).T
 
 

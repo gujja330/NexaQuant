@@ -53,8 +53,32 @@ def ticker_for(sym):
     keep their special mapping."""
     if sym in NON_STOCK:
         return NON_STOCK[sym]
-    yf_sym = _YF_ALIASES.get(sym.upper(), sym)
+    yf_sym = _YF_ALIASES.get(sym.upper())
+    if yf_sym is None:
+        # CEO 2026-12-03 · renames read from NSE's own symbol-change list.
+        # Any rename still has to pass _verified_alias_history before a bar
+        # is appended, so a demerger with a price break is never spliced.
+        try:
+            from backend.ingest.nse_symbols import resolve
+            current, status = resolve(ROOT, sym)
+            yf_sym = current if status == "RENAMED" else sym
+        except Exception:
+            yf_sym = sym
     return f"{yf_sym}.NS"
+
+
+def _is_renamed(sym):
+    return sym not in NON_STOCK and ticker_for(sym) != f"{sym.upper()}.NS"
+
+
+def _not_listed(sym):
+    if sym in NON_STOCK:
+        return False                      # indices are not in NSE's equity list
+    try:
+        from backend.ingest.nse_symbols import resolve
+        return resolve(ROOT, sym)[1] == "NOT_LISTED" and sym.upper() not in _YF_ALIASES
+    except Exception:
+        return False
 
 
 def _to_schema(df):
@@ -345,7 +369,7 @@ def _maintain_tracked_history(last_session, holidays, exceptions):
             continue
         master["data_pending"].append(symbol)
         # Missing legacy files need proof of the successor/history basis.
-        if symbol in {"PEL", "TATAMOTORS"} or symbol in _YF_ALIASES:
+        if _is_renamed(symbol) or _not_listed(symbol):
             continue
         try:
             bars = fetch(ticker_for(symbol), years=2)
@@ -433,7 +457,7 @@ def refresh(limit=None, *, reconcile_final_bars=False):
             sym = tmap[tkr]
             path = RAW / f"{sym}_D1.parquet"
             yf_ok = False
-            renamed = sym.upper() in _YF_ALIASES
+            renamed = _is_renamed(sym)
             try:
                 sub = data[tkr] if isinstance(data.columns, pd.MultiIndex) else data
                 fresh = _to_schema(sub.dropna(how="all"))

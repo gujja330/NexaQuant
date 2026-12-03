@@ -885,6 +885,12 @@ def compute(root: Path, market: str, asof: str) -> dict:
 
     _exit_advisor.annotate(root, m, asof, current)
 
+    # NEW-PICK PRIORITY · CEO 2026-11-27 · which one or two NEW names first.
+    # Presentation only - ranks R2's admissions, never changes them.
+    from backend.risk import pick_priority as _pick_priority
+
+    _pick_priority.rank(root, m, current)
+
     if m == "india" and _md_asof:
         from backend.ingest.ticker_health import resolve_alias
         from india.nse_market_cap import artifact

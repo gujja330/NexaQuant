@@ -182,7 +182,18 @@ def resolve_alias(root: Path, market: str, ticker: str) -> str:
     Passes through unchanged if no alias registered."""
     bare = str(ticker).upper().replace(".NS","").replace(".BO","")
     aliases = _load_aliases(root, market)
-    return aliases.get(bare, ticker)
+    if bare in aliases:                       # operator override wins
+        return aliases[bare]
+    if market.lower() == "india":
+        # CEO 2026-12-03 · renames read from NSE's own symbol-change list.
+        try:
+            from backend.ingest.nse_symbols import resolve
+            current, status = resolve(root, bare)
+            if status == "RENAMED":
+                return current
+        except Exception:
+            pass
+    return ticker
 
 
 def yahoo_symbol(root: Path, market: str, ticker: str) -> str:

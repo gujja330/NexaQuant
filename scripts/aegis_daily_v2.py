@@ -1557,6 +1557,16 @@ def main() -> int:
     if not plan:
         print(f"no steps match --only={args.only!r}")
         return 2
+    # CEO 2026-12-03 · backend_validation is a PRE-flight: it grades source
+    # data before scoring. Outputs of steps that run after it in THIS plan
+    # cannot be fresh yet, so they are deferred to the post-production
+    # validator (backend-final). Derived from the plan, never a fixed list.
+    _names = [s["name"] for s in plan]
+    if "backend_validation" in _names:
+        _i = _names.index("backend_validation")
+        _later = sorted({s["script"] for s in plan[_i + 1:] if s.get("script")})
+        plan[_i] = dict(plan[_i], script_args=list(plan[_i].get("script_args") or [])
+                        + ["--defer-producers", ",".join(_later)])
 
     if args.plan_json:
         print(json.dumps({
