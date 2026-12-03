@@ -261,6 +261,19 @@ STEPS = [
         "optional": False,
     },
     {
+        # CEO 2026-12-03 · Nifty 500 shadow, phase 2. Runs straight after the
+        # model factory so it scores from the very inputs production just
+        # used: the current universe is re-scored first and must reproduce
+        # reports/ensemble.json's top 10 exactly, then the gated extra names
+        # are ranked with the same 11 models. Shadow only; writes one report.
+        "name": "wide_universe_score",
+        "desc": "SHADOW · Nifty 500 extra names scored by the unchanged R2 models",
+        "module": "backend.research.wide_universe_score",
+        "produces": ["reports/research/wide_universe_score_india.json"],
+        "requires": ["reports/ensemble.json"],
+        "optional": True,
+    },
+    {
         "name": "recommendation_intelligence",
         "desc": "Sprint 3 · Recommendation Intelligence v3 (conflict + calibration + regime + explainer + AI analyst)",
         "script": "india/recommendation_intelligence/run.py",
