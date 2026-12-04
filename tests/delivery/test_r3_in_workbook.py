@@ -80,7 +80,7 @@ def test_r2_column_set_is_unchanged_by_the_r3_block():
     # 23 -> 24 columns; nothing is reordered or renamed.
     # CEO 2026-12-04 · Daily Swing % + Confidence % moved beside Ticker.
     assert w2.CURRENT_COLUMNS_R2 == [
-        "Market", "Ticker", "Pick Decision", "Entry Swing %", "Daily Swing %",
+        "Market", "Ticker", "Buy Now", "Entry Grade", "Entry Swing %", "Daily Swing %",
         "Confidence %",
         "Engine", "Action", "Admission Status",
         "Entry Date", "Days Held", "Entry Price", "Last Price",

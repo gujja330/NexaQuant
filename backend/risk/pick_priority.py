@@ -161,6 +161,20 @@ def _group(r, cohort) -> str:
                                    "high" if c >= med(cf) else "low")
 
 
+# ENTRY GRADE (CEO 2026-12-04, chosen layout "Buy Now + Entry Grade").
+# The four combinations tested in pick_selector_study, vs the day's NEW
+# average over 20 trading days: A best (India +2.7 / USA +1.6pp), B only
+# average (-0.5 / -0.1), C below average (-0.7 / +0.5), D worst (-2.3 /
+# -2.5). Same meaning on every row and every day; fixed on the NEW day.
+GRADES = {"low swing + high conf": "A", "low swing + low conf": "B",
+          "high swing + high conf": "C", "high swing + low conf": "D"}
+
+
+def grade_of(decision_text) -> str:
+    t = str(decision_text or "")
+    return next((g for k, g in GRADES.items() if k in t), "—")
+
+
 def _decision(i, n, top, over, cap, group) -> str:
     if over:
         return "SKIP · #%d of %d · swing above %.1f%% · %s" % (i, n, cap, group)
@@ -184,6 +198,7 @@ def _remember(root: Path, market: str, order: list) -> None:
                     fh.write(json.dumps({"position_id": pid, "ticker": r.get("ticker"),
                                          "entry_date": str(r.get("entry_date") or "")[:10],
                                          "pick_decision": r["pick_decision"],
+                                         "entry_grade": r.get("entry_grade"),
                                          "entry_swing_pct": r.get("entry_swing_pct"),
                                          "confidence_pct": r.get("confidence_pct")}) + "\n")
                     seen.add(pid)
@@ -237,8 +252,8 @@ def carry_forward(root: Path, market: str, rows: list) -> int:
             known[r["position_id"]] = d
             rebuilt.append(d)
         r["pick_decision"] = d["pick_decision"]
-        r["pick_label"] = ("BUY" if str(d["pick_decision"]).startswith("BUY")
-                           else "SKIP") + " at entry"
+        r["entry_grade"] = grade_of(d["pick_decision"])
+        r["buy_now"] = ""                       # only NEW rows are buyable today
         filled += 1
     if rebuilt:
         try:
@@ -349,10 +364,18 @@ def rank(root: Path, market: str, rows: list, remember: bool = True) -> dict:
             r["pick_detail"] = " · ".join(bits)
             r["pick_decision"] = _decision(i, n, k in top, k in over, cap,
                                            _group(r, new))
-            # what the sheet shows (CEO 2026-12-04: rank numbers and group
-            # text were confusing) - the detail stays in the ledger
-            r["pick_label"] = "BUY" if k in top else "SKIP"
-            head = "PICK %s" % ("BUY" if k in top else "SKIP")
+            # what the sheet shows (CEO 2026-12-04): Buy Now + Entry Grade.
+            # Rank numbers and group text stay in the ledger.
+            r["entry_grade"] = grade_of(r["pick_decision"])
+            if k in top:
+                r["buy_now"] = "1st choice" if not any(
+                    x.get("buy_now") in ("1st choice",) for x in order[:i - 1]) else "2nd choice"
+            elif k in over:
+                r["buy_now"] = "Avoid · swing above %.1f%%" % cap
+            else:
+                r["buy_now"] = ""
+            head = ("BUY NOW %s · grade %s" % (r["buy_now"], r["entry_grade"])
+                    if k in top else "Grade %s" % r["entry_grade"])
             r["reason"] = "%s · %s | %s" % (head, r["pick_detail"], r.get("reason") or "")
             r.pop("_cls", None)
             r.pop("_adj", None)

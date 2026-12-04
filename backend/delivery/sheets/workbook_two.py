@@ -72,8 +72,8 @@ def _style_pnl_text(cell):
 # move over 20 sessions; pick_selector_study found the two calmest NEW
 # names beat the day's average in both markets.
 CURRENT_COLUMNS_R2 = [
-    "Market", "Ticker", "Pick Decision", "Entry Swing %", "Daily Swing %",
-    "Confidence %", "Engine", "Action", "Admission Status",
+    "Market", "Ticker", "Buy Now", "Entry Grade", "Entry Swing %",
+    "Daily Swing %", "Confidence %", "Engine", "Action", "Admission Status",
     "Entry Date", "Days Held", "Entry Price", "Last Price",
     "Market Data As-of",
     "P&L %", "Sector", "Current Market Cap",
@@ -118,6 +118,17 @@ def _with_r3(base: list) -> list:
 
 
 CURRENT_COLUMNS = _with_r3(CURRENT_COLUMNS_R2)
+
+HIDDEN_EXIT_COLUMNS = ("Market", "Engine", "Position ID", "Source")
+
+# The columns a reader sees on CURRENT (CEO 2026-12-04, "keep limited
+# columns"); the rest stay in the file, hidden, for the delivery gates.
+VISIBLE_CURRENT_COLUMNS = (
+    "Ticker", "Buy Now", "Entry Grade", "Entry Swing %", "Daily Swing %",
+    "Confidence %", "Action", "Sector", "Entry Date", "Admission Date",
+    "Days Held", "Entry Price", "Last Price", "P&L %", "Stop",
+    "Stop Distance %", "Target", "Exit Decision",
+)
 INDIA_CURRENT_COLUMNS = [
     {"Max Loss if Stop %": "Return at Stop %", "Entry Date": "Admission Date"}.get(column, column)
     for column in CURRENT_COLUMNS
@@ -518,37 +529,30 @@ def emit_current(wb, d: dict):
     # prevent. If a third message ever needs row 6, add it to this list.
     # CEO 2026-12-04 · the pick rule is stated FIRST on row 6 so it is read
     # before anything else (pick_selector_study, both markets).
-    _pick_rule = ("👉 HOW TO PICK FROM NEW · ALWAYS BUY TWO: among rows with "
-                  "Action = NEW, buy the two whose Pick Decision says BUY. "
-                  "HOW IT IS DECIDED: NEW rows are ranked by Entry Swing % "
-                  "(smaller = better) and Confidence % (higher = better) "
-                  "with equal weight; the two best are BUY; on a tie the "
-                  "smaller Entry Swing % wins. Pick "
-                  "Decision is fixed on the NEW day; held rows show "
-                  "\"BUY at entry\" or \"SKIP at entry\" so you can see how "
-                  "each choice did. "
-                  "WHY: low swing + high confidence was best (India +2.7, "
-                  "USA +1.6 pts vs the day's new picks); low swing + LOW "
-                  "confidence was only average (India -0.5, USA -0.1) - so "
-                  "low swing alone is not enough; high swing + low "
-                  "confidence was worst (India -2.3, USA -2.5). The combined "
-                  "rank beat buying all NEW over 20 trading days by +2.5 pts "
-                  "(India, 5 of 5 periods) and +2.4 pts (USA, 5 of 5 - but in "
-                  "USA the gain came after day 10, so give it time). "
-                  "Pick Rank and Pick Group columns show this for every row, "
-                  "fixed on its NEW day. "
+    _pick_rule = ("👉 WHAT TO BUY TODAY: the NEW rows marked \"1st choice\" and "
+                  "\"2nd choice\" in Buy Now - always buy those two; nothing "
+                  "marked = buy nothing today. "
+                  "ENTRY GRADE (every row, fixed on its NEW day): A = small "
+                  "swing + high confidence (best) · B = small swing + low "
+                  "confidence (average) · C = big swing + high confidence "
+                  "(below average) · D = big swing + low confidence (worst). "
+                  "Small/big and high/low are compared with that day's NEW "
+                  "list (— = it was the only NEW stock that day). Buy Now takes the two best by Entry Swing % (smaller "
+                  "= better) and Confidence % (higher = better), equal "
+                  "weight. Tested over 20 trading days: the two picks beat "
+                  "buying all NEW by +2.5 pts in India and +2.4 pts in USA "
+                  "(5 of 5 periods each); grade A did best and D worst in "
+                  "both markets. "
                   + (
-                  "ENTRY RANGE: Entry Swing % up to 2.0% - SKIP any NEW row "
-                  "above 2.0% (in-range +1.6% vs +0.2% over 20 days, ahead "
-                  "in 5 of 5 periods). Buy two whenever two are within "
-                  "range; if only one is, buy that one; if none, buy nothing "
-                  "today. EXIT: Stop and Target only. Daily Swing % is for "
+                  "INDIA LIMIT: a NEW row with Entry Swing % above 2.0% is "
+                  "never a choice (shown as Avoid) - above 2.0% returned "
+                  "+0.2% vs +1.6% within range, 5 of 5 periods. EXIT: Stop and Target only. Daily Swing % is for "
                   "watching - in India a rising swing came BEFORE gains, so "
                   "do not sell on it. "
                   if str(d.get("market", "")).lower() == "india" else
-                  "ENTRY RANGE: prefer Entry Swing % up to 2.0% (above 2.0% "
-                  "averaged -0.9% vs +1.6%, but not in every period - a "
-                  "preference, not a hard rule). EXIT WARNING: when Daily "
+                  "USA: Entry Swing % above 2.0% averaged -0.9% vs +1.6%, "
+                  "but not in every period, so it is not a hard limit. "
+                  "EXIT WARNING: when Daily "
                   "Swing % reaches 1.5 x Entry Swing % (e.g. entry 1.2 -> "
                   "1.8), REVIEW the position - such stocks did about 0.5% "
                   "worse over the next 10 days in 4 of 5 periods. Stop and "
@@ -601,7 +605,7 @@ def emit_current(wb, d: dict):
     # the cell.
     _cap_col = CURRENT_COLUMNS.index("Current Market Cap") + 1
     for i, w in enumerate([9, 12,
-                           14,          # Pick Decision
+                           14, 8,       # Buy Now · Entry Grade
                            11, 11, 12,  # Entry Swing % · Daily Swing % · Confidence %
                            10, 10,
                            40,          # R3 SHADOW · beside Action
@@ -614,7 +618,8 @@ def emit_current(wb, d: dict):
     for row in rows:
         _write_row(ws, [
             row.get("market"), row.get("ticker"),
-            _fmt(row.get("pick_label"), "—"),
+            row.get("buy_now") or "",
+            _fmt(row.get("entry_grade"), "—"),
             _fmt(row.get("entry_swing_pct")),
             _fmt(row.get("daily_swing_pct")),
             # A bare em-dash on a confidence cell reads as a rendering
@@ -672,6 +677,14 @@ def emit_current(wb, d: dict):
         _style_india_table(ws, columns, 7, r - 1,
                            currency="USD" if str(d.get("market", "")).lower() == "usa"
                            else "INR")
+    # CEO 2026-12-04 · "keep limited columns". Only these are shown; every
+    # other column is HIDDEN, not removed, because delivery gates read
+    # them (Position ID lineage, Stop State, Market, ...). Unhide in Excel
+    # to see them. Measured on 2026-12-04: the hidden ones were constant
+    # on every row, empty, or repeated elsewhere.
+    for _i, _name in enumerate(columns, 1):
+        if _name not in VISIBLE_CURRENT_COLUMNS:
+            ws.column_dimensions[get_column_letter(_i)].hidden = True
     if not rows:
         ws.cell(r, 1, "Nothing investable today.").font = FONT_BODY
         r += 1
@@ -829,6 +842,11 @@ def emit_exit_history(wb, d: dict):
         r += 1
     if str(d.get("market", "")).lower() == "india":
         _style_india_table(ws, EXIT_COLUMNS, 4, r - 1)
+    # CEO 2026-12-04 · "keep limited columns": constant or internal columns
+    # are hidden (not removed - validators read them).
+    for _i, _name in enumerate(EXIT_COLUMNS, 1):
+        if _name in HIDDEN_EXIT_COLUMNS:
+            ws.column_dimensions[get_column_letter(_i)].hidden = True
     if not rows:
         ws.cell(r, 1, "No exits recorded.").font = FONT_BODY
         r += 1

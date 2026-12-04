@@ -135,9 +135,9 @@ class TestItIsDeterministicNotWallClock:
 class TestTheColumnContract:
 
     def test_current_went_from_23_to_24(self):
-        # 2026-12-04 · + Entry Swing % + Daily Swing % (CEO) + Pick Decision -> 27 / 26
-        assert len(w2.CURRENT_COLUMNS) == 27
-        assert len(w2.CURRENT_COLUMNS_R2) == 26
+        # 2026-12-04 · + Entry Swing % + Daily Swing % (CEO) + Buy Now + Entry Grade -> 28 / 27
+        assert len(w2.CURRENT_COLUMNS) == 28
+        assert len(w2.CURRENT_COLUMNS_R2) == 27
 
     def test_days_held_sits_immediately_after_entry_date(self):
         i = w2.CURRENT_COLUMNS.index("Days Held")
@@ -154,7 +154,7 @@ class TestTheColumnContract:
     def test_nothing_else_was_reordered_or_renamed(self):
         without = [c for c in w2.CURRENT_COLUMNS_R2 if c != "Days Held"]
         assert without == [
-            "Market", "Ticker", "Pick Decision", "Entry Swing %", "Daily Swing %",
+            "Market", "Ticker", "Buy Now", "Entry Grade", "Entry Swing %", "Daily Swing %",
             "Confidence %",
             "Engine", "Action", "Admission Status",
             "Entry Date", "Entry Price", "Last Price", "Market Data As-of",

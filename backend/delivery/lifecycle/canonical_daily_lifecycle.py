@@ -941,7 +941,7 @@ def compute(root: Path, market: str, asof: str) -> dict:
 
     _pick_priority.rank(root, m, current)
     # CEO 2026-12-04 · every held row keeps the decision frozen on its NEW
-    # day (Pick Decision column), so the sheet history can be tracked.
+    # day (Entry Grade column), so the sheet history can be tracked.
     _pick_priority.carry_forward(root, m, current)
 
     if m == "india" and _md_asof:
