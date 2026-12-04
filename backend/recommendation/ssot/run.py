@@ -203,6 +203,28 @@ def main() -> int:
             if receipt.read_bytes() != previous_bytes:
                 raise RuntimeError(f"superseded recommendation archive checksum differs: {receipt}")
     if snap_existing.exists() and not (args.force or refresh_session):
+        # CEO 2026-12-04 · SAME-DAY RERUN. Refusing keeps today's picks
+        # unchanged, but on a rerun an earlier stage (USA adaptive engine)
+        # has already overwritten recommendations.json with its 502-row
+        # universe scan, so "refused" left a file that was NOT today's
+        # picks; the guard then fell back to yesterday and blocked
+        # delivery. Today's picks ARE the snapshot - republish it verbatim.
+        try:
+            cur = json.loads(out.read_text(encoding="utf-8")) if out.is_file() else {}
+        except Exception:
+            cur = {}
+        if (str(cur.get("asof") or "")[:10] != asof_run
+                or cur.get("universe_role") != "selected_candidates"):
+            snap = json.loads(snap_existing.read_text(encoding="utf-8"))
+            if (str(snap.get("asof") or "")[:10] == asof_run
+                    and snap.get("universe_role") == "selected_candidates"
+                    and snap.get("recommendations")):
+                from backend.shared.atomic_io import write_text_atomic
+                write_text_atomic(out, json.dumps(snap, indent=2, ensure_ascii=False,
+                                                  default=str) + "\n")
+                print(f"[recommendation_ssot:{args.market}] restored today's picks to "
+                      f"{out.name} from {snap_existing.relative_to(_ROOT)} "
+                      f"(a same-day rerun had overwritten it)")
         print(f"[recommendation_ssot:{args.market}] REFUSED · snapshot for "
                 f"{asof_run} already exists at {snap_existing.relative_to(_ROOT)}.")
         print(f"  · Use 'scripts/stamp_only.py --market {args.market}' for display "

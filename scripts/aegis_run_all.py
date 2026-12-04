@@ -112,6 +112,9 @@ def main() -> int:
                        help="preview the Telegram message without running the pipeline")
     ap.add_argument("--stage-only", action="store_true", help="validate in isolation and retain staged outputs")
     ap.add_argument("--force-rerun", action="store_true", help="recompute instead of reusing a verified report")
+    ap.add_argument("--resend", action="store_true",
+                    help="rebuild and deliver a corrected same-day workbook even though "
+                         "today's was already sent (implies --force-rerun)")
     ap.add_argument("--repeat-from-run", metavar="RUN_ID",
                     help="stage an India repeat from a completed same-day staged run")
     ap.add_argument("--recover-only", action="store_true", help="finish recovery from interrupted publication")
@@ -121,6 +124,11 @@ def main() -> int:
     ap.add_argument("--open-xlsx", action="store_true",
                        help="open the XLSX in Excel when done (Windows only)")
     args = ap.parse_args()
+    if args.resend:
+        # CEO 2026-12-04 · a deliberate same-day re-delivery: rebuild instead of
+        # reusing today's verified workbook, and let the sender replace it.
+        args.force_rerun = True
+        os.environ["AEGIS_TELEGRAM_RESEND"] = "1"
     isolated = args.stage_only or args.dry_run
     if isolated and args.recover_only:
         ap.error("--recover-only cannot be combined with isolation flags")

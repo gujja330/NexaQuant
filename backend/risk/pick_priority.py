@@ -237,6 +237,8 @@ def carry_forward(root: Path, market: str, rows: list) -> int:
             known[r["position_id"]] = d
             rebuilt.append(d)
         r["pick_decision"] = d["pick_decision"]
+        r["pick_label"] = ("BUY" if str(d["pick_decision"]).startswith("BUY")
+                           else "SKIP") + " at entry"
         filled += 1
     if rebuilt:
         try:
@@ -347,7 +349,10 @@ def rank(root: Path, market: str, rows: list, remember: bool = True) -> dict:
             r["pick_detail"] = " · ".join(bits)
             r["pick_decision"] = _decision(i, n, k in top, k in over, cap,
                                            _group(r, new))
-            head = "PICK #%d of %d%s" % (i, n, " · TOP PICK" if k in top else "")
+            # what the sheet shows (CEO 2026-12-04: rank numbers and group
+            # text were confusing) - the detail stays in the ledger
+            r["pick_label"] = "BUY" if k in top else "SKIP"
+            head = "PICK %s" % ("BUY" if k in top else "SKIP")
             r["reason"] = "%s · %s | %s" % (head, r["pick_detail"], r.get("reason") or "")
             r.pop("_cls", None)
             r.pop("_adj", None)

@@ -524,8 +524,9 @@ def emit_current(wb, d: dict):
                   "(smaller = better) and Confidence % (higher = better) "
                   "with equal weight; the two best are BUY; on a tie the "
                   "smaller Entry Swing % wins. Pick "
-                  "Decision is fixed on the NEW day and stays on the row, "
-                  "so you can check later how each BUY and SKIP did. "
+                  "Decision is fixed on the NEW day; held rows show "
+                  "\"BUY at entry\" or \"SKIP at entry\" so you can see how "
+                  "each choice did. "
                   "WHY: low swing + high confidence was best (India +2.7, "
                   "USA +1.6 pts vs the day's new picks); low swing + LOW "
                   "confidence was only average (India -0.5, USA -0.1) - so "
@@ -600,7 +601,7 @@ def emit_current(wb, d: dict):
     # the cell.
     _cap_col = CURRENT_COLUMNS.index("Current Market Cap") + 1
     for i, w in enumerate([9, 12,
-                           44,          # Pick Decision
+                           14,          # Pick Decision
                            11, 11, 12,  # Entry Swing % · Daily Swing % · Confidence %
                            10, 10,
                            40,          # R3 SHADOW · beside Action
@@ -613,7 +614,7 @@ def emit_current(wb, d: dict):
     for row in rows:
         _write_row(ws, [
             row.get("market"), row.get("ticker"),
-            _fmt(row.get("pick_decision"), "NOT RANKED"),
+            _fmt(row.get("pick_label"), "—"),
             _fmt(row.get("entry_swing_pct")),
             _fmt(row.get("daily_swing_pct")),
             # A bare em-dash on a confidence cell reads as a rendering

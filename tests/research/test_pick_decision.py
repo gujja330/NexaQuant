@@ -24,6 +24,7 @@ def test_low_swing_and_high_confidence_are_the_two_buys(tmp_path, monkeypatch):
     assert g["CALM_SURE"].startswith("BUY · #1")
     assert g["WILD_SURE"].startswith("SKIP"), "highest confidence, but the wildest"
     assert sum(v.startswith("BUY") for v in g.values()) == 2
+    assert {r["pick_label"] for r in rows} == {"BUY", "SKIP"}, "sheet shows plain BUY/SKIP"
     assert "low swing + high conf" in g["CALM_SURE"]
     assert "low swing + low conf" in g["CALM_UNSURE"]
 
@@ -59,6 +60,7 @@ def test_the_decision_is_frozen_on_the_new_day(tmp_path, monkeypatch):
                  pick_decision=None) for r in day0]
     assert P.carry_forward(tmp_path, "usa", day1) == 3
     assert {r["position_id"]: r["pick_decision"] for r in day1} == frozen
+    assert {r["ticker"]: r["pick_label"] for r in day1}["AAA"] == "BUY at entry"
     lines = (tmp_path / "reports" / "context" / "pick_decisions_usa.jsonl").read_text(
         encoding="utf-8").splitlines()
     assert len(lines) == 3 and json.loads(lines[0])["position_id"] == "P-A"

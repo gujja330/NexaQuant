@@ -67,7 +67,7 @@ class TestPickPriority:
         _evidence(tmp_path, "usa")
         rows = _rows()
         P.rank(tmp_path, "usa", rows)
-        assert all(x["reason"].startswith("PICK #") for x in rows)
+        assert all(x["reason"].startswith(("PICK BUY", "PICK SKIP")) for x in rows)
 
     def test_only_new_rows_are_ranked(self, tmp_path):
         rows = _rows() + [{"ticker": "OLD", "action": "ACTIVE+", "confidence_pct": 90, "reason": "r"}]

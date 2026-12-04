@@ -392,7 +392,9 @@ def send_certified_workbook(market: str, asof: str, attachment: Path,
 
     def verified_receipt():
         for ledger in sorted((_ROOT / "reports").glob("telegram_command_center_*.jsonl"), reverse=True):
-            for line in ledger.read_text(encoding="utf-8-sig").splitlines():
+            # newest entry first: after a deliberate re-send the latest
+            # receipt is the one that describes what the operator holds
+            for line in reversed(ledger.read_text(encoding="utf-8-sig").splitlines()):
                 try:
                     record = json.loads(line)
                 except json.JSONDecodeError:
@@ -406,9 +408,16 @@ def send_certified_workbook(market: str, asof: str, attachment: Path,
 
     existing = verified_receipt()
     if existing:
-        if existing.get("attachment_sha256") != sha256:
-            raise RuntimeError(f"today's workbook already delivered as message {existing['message_id']} with different bytes")
-        return existing
+        if existing.get("attachment_sha256") == sha256:
+            return existing
+        # CEO 2026-12-04 · a corrected same-day workbook is sent only when the
+        # operator asks for it explicitly (aegis_run_all.py --resend); an
+        # accidental second send stays refused.
+        if os.environ.get("AEGIS_TELEGRAM_RESEND") != "1":
+            raise RuntimeError(f"today's workbook already delivered as message {existing['message_id']} "
+                               f"with different bytes · rerun with --resend to deliver the corrected one")
+        print(f"  Telegram {market}: --resend · replacing message {existing['message_id']} "
+              f"with the corrected workbook")
     intent = runtime / f"telegram-{market}-{asof}.pending.json"
     if intent.exists():
         raise RuntimeError(f"prior Telegram outcome is unresolved; reconcile the destination and {intent}")
