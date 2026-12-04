@@ -734,6 +734,8 @@ def main() -> int:
         _sector_cache = json.loads(_sector_cache_path.read_text(encoding="utf-8")) \
                                 if _sector_cache_path.exists() else {"india": {}, "usa": {}}
 
+        _official_sectors: dict = {}
+
         def _sector_for(ticker: str, market: str) -> str:
             """Look up sector · cached · auto-fetch from yfinance on miss ·
             persist for next run. Operator "sector missing" · guaranteed
@@ -741,6 +743,18 @@ def main() -> int:
             short = str(ticker or "").replace(".NS", "") \
                                      .replace(".BO", "").upper()
             mkt = market.lower()
+            # CEO 2026-12-04 · official classification first (NSE industry
+            # / GICS) - the same source as the canonical lifecycle.
+            try:
+                if mkt not in _official_sectors:
+                    from backend.shared.official_sectors import classification
+                    _official_sectors[mkt] = classification(_ROOT, mkt)
+                from backend.shared.official_sectors import display_sector
+                _off, _src = display_sector(_ROOT, mkt, short, _official_sectors[mkt])
+                if _off:
+                    return _off
+            except Exception:
+                pass
             bucket = _sector_cache.setdefault(mkt, {})
             cached = bucket.get(short) or bucket.get(str(ticker).upper())
             if cached: return cached

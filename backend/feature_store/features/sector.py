@@ -27,29 +27,57 @@ _USA_SECTOR_TO_ETF = {
 }
 
 
-def _ticker_sector_map(repo_root, market_name: str) -> dict[str, str]:
-    """Return {ticker: sector} using each market's authoritative source."""
-    import json
-    from pathlib import Path
-    if market_name == "usa":
-        p = Path(repo_root) / "usa" / "reports" / "universe.json"
-        if not p.exists(): return {}
-        data = json.loads(p.read_text(encoding="utf-8"))
-        return {t["symbol"]: t.get("sector", "") for t in data.get("tickers", [])}
-    # India · CEO 2026-11-04
-    #
-    # This inverted SECTORS, which is a FLAT ticker->sector map, and so
-    # iterated the CHARACTERS of each sector name - producing 30 entries
-    # keyed by single letters and a 0-of-228 join. One shared resolver
-    # now owns the shape and refuses a malformed map rather than
-    # returning a plausible wrong one.
+def _ticker_sector_map(repo_root, market_name: str, universe=()) -> dict[str, str]:
+    """Return {ticker: sector} from each market's OFFICIAL classification.
+
+    CEO 2026-12-04 · backend/shared/official_sectors.py. USA previously read
+    usa/reports/universe.json, whose sector was 'Unknown' for every name, so
+    all USA sector features were empty; India read a hand-kept 17-sector
+    list that disagreed with NSE on ~25 names. Now: USA = GICS sector (ETF
+    vocabulary), India = NSE industry; fallbacks only for names the official
+    lists lack."""
+    from backend.shared.official_sectors import model_sector_map
     try:
-        from backend.shared.sector_map import india_ticker_sector
-        return india_ticker_sector(repo_root)
+        m = model_sector_map(repo_root, market_name, list(universe))
     except Exception as e:
-        print("    | WARN sector map unavailable: %s: %s"
-              % (type(e).__name__, e))
+        print("    | WARN official sector map unavailable: %s: %s" % (type(e).__name__, e))
         return {}
+    out = {}
+    for t, s in m.items():
+        if s:
+            out[t] = s
+            out[t.split(".")[0] if market_name == "india" else t] = s
+    return out
+
+
+def _india_peer_returns(canon, ticker_sector: dict, asof, window: int = 20,
+                        min_members: int = 3) -> dict:
+    """{sector: equal-weight mean `window`-day return % of its universe members}.
+
+    CEO 2026-12-04 · India's sector "return" used to be a 0-100 sector score
+    rescaled to look like a return, and existed only where an NSE sector
+    index could be aliased (120 of 228 names). This is a real return, from
+    the same canonical bars (cut at the as-of date) that give each stock its
+    own return_20d_pct, for every sector with >= min_members names; a sector
+    with fewer stays null rather than echoing one stock's own return."""
+    import pandas as pd
+    bars = canon.get("bar")
+    if not bars or not bars.rows:
+        return {}
+    df = pd.DataFrame([{"symbol": b.symbol, "date": b.date, "close": float(b.close)}
+                       for b in bars.rows if b.close is not None])
+    df["date"] = pd.to_datetime(df["date"])
+    if asof is not None:
+        df = df[df["date"] <= pd.Timestamp(asof)]
+    rets: dict[str, list] = {}
+    for sym, g in df.groupby("symbol", sort=True):
+        sec = ticker_sector.get(sym) or ticker_sector.get(str(sym).split(".")[0])
+        if not sec:
+            continue
+        c = g.drop_duplicates("date", keep="last").sort_values("date")["close"]
+        if len(c) > window and c.iloc[-1 - window] > 0:
+            rets.setdefault(sec, []).append((c.iloc[-1] / c.iloc[-1 - window] - 1) * 100)
+    return {s: round(sum(v) / len(v), 4) for s, v in rets.items() if len(v) >= min_members}
 
 
 def _index_aliases(repo_root) -> dict:
@@ -82,7 +110,7 @@ def _index_aliases(repo_root) -> dict:
 def compute(canon: dict[str, CanonicalDataset], universe: list[str],
              asof: date, market_name: str,
              repo_root=None) -> dict[str, dict]:
-    ticker_sector = _ticker_sector_map(repo_root, market_name) if repo_root else {}
+    ticker_sector = _ticker_sector_map(repo_root, market_name, universe) if repo_root else {}
 
     # Build sector -> return_pct map from flow_proxy (USA: ETF ticker; India: sector name)
     sec_return: dict[str, float] = {}
@@ -94,10 +122,12 @@ def compute(canon: dict[str, CanonicalDataset], universe: list[str],
             for sec, etf in _USA_SECTOR_TO_ETF.items():
                 if etf in etf_to_return:
                     sec_return[sec] = etf_to_return[etf]
-        else:
-            # India: sector name directly
-            for r in fp.rows:
-                sec_return[r.label or r.symbol] = r.return_pct
+
+    if market_name != "usa":
+        # India · real peer returns over the official NSE industries
+        # (replaces the score-derived sector_context proxy; see
+        # _india_peer_returns). The index-alias table no longer applies.
+        sec_return = _india_peer_returns(canon, ticker_sector, asof)
 
     # Rank sectors (1 = leader)
     ranked = sorted(sec_return.items(), key=lambda kv: kv[1], reverse=True)
@@ -128,7 +158,7 @@ def compute(canon: dict[str, CanonicalDataset], universe: list[str],
     # correctly classified ticker can still have no sector return. The
     # alias table encodes label variance ONLY; a sector with no
     # defensible index stays unmapped and its features stay null.
-    alias = _index_aliases(repo_root)
+    alias = {}   # 2026-12-04: India uses peer returns per NSE industry; USA labels already match the ETF map
 
     out: dict[str, dict] = {}
     for t in universe:

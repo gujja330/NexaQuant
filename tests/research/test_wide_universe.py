@@ -62,3 +62,9 @@ def test_usa_checks_have_no_surveillance_gate_and_unknown_sector_is_not_passed(t
     r = w.checks(df, TH, q, False, "2026-12-02")
     assert "surveillance" not in r["gates"] and r["verdict"] == "ELIGIBLE"
     assert w.checks(df, TH, q, None, "2026-12-02")["verdict"] == "PENDING"
+
+
+def test_a_name_not_downloaded_yet_is_pending_not_failed(tmp_path):
+    q = {"debt_to_equity": 0.4, "interest_coverage": 9.0, "operating_cash_flow": 10.0}
+    r = w.gate(tmp_path, "NOFILE", "Capital Goods", TH, q, "2026-12-02", OK)
+    assert r["verdict"] == "PENDING" and r["gates"]["history"] == "UNKNOWN"

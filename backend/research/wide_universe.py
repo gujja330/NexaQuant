@@ -136,31 +136,40 @@ def surveillance_status(info) -> str:
 def sector_info(root: Path, market: str, names) -> dict:
     """{ticker: {sector, sector_code, sector_detail, source}}.
 
-    sector  the SAME name the workbook shows: reports/sector_cache.json
-            through the canonical lifecycle's one-spelling normaliser
-            (11 standard sectors, e.g. "Financial Services").
-    detail  India: NSE's own industry from the Nifty 500 list.
-            USA: the SEC filing's SIC code and description.
+    sector  the SAME name the workbook shows - the official classification
+            (backend/shared/official_sectors.py): NSE industry for India,
+            GICS sector for USA; Yahoo's sector only where neither list has
+            the name.
+    detail  USA: GICS sub-industry, plus the SEC filing's SIC code.
     Unknown stays None - never guessed."""
     from backend.delivery.lifecycle.canonical_daily_lifecycle import (
         SECTOR_UNAVAILABLE, _norm_sector, _norm_ticker, _sector_cache)
+    from backend.shared.official_sectors import classification, display_sector
     names = sorted(names)
+    official = classification(Path(root), market)
     cache = _sector_cache(Path(root), market)
     def _canon(t):
+        s, src = display_sector(Path(root), market, t, official)
+        if s:
+            return s, src
         v = _norm_sector(cache.get(_norm_ticker(t)))
-        return None if v == SECTOR_UNAVAILABLE else v
+        return (None, None) if v == SECTOR_UNAVAILABLE else (v, "Yahoo (fallback)")
     if market == "usa":
         from backend.shared.usa_sector_resolver import resolve_many
         res = resolve_many(Path(root), names)
-        return {t: {"sector": _canon(t),
-                    "sector_code": getattr(res.get(t), "sic_code", None) or None,
-                    "sector_detail": getattr(res.get(t), "sic_description", None) or None,
-                    "sec_sector": getattr(res.get(t), "sector", None) or None,
-                    "source": "sector_cache + SEC SIC"} for t in names}
-    lst = nifty500(root)
-    ind = dict(zip(lst["Symbol"].astype(str), lst["Industry"].astype(str)))
-    return {t: {"sector": _canon(t), "sector_code": None, "sector_detail": ind.get(t),
-                "source": "sector_cache + NSE industry"} for t in names}
+        out = {}
+        for t in names:
+            s, src = _canon(t)
+            o = official.get(t.replace(".", "-").upper()) or {}
+            out[t] = {"sector": s, "sector_code": getattr(res.get(t), "sic_code", None) or None,
+                      "sector_detail": o.get("industry") or getattr(res.get(t), "sic_description", None) or None,
+                      "sec_sector": getattr(res.get(t), "sector", None) or None, "source": src}
+        return out
+    out = {}
+    for t in names:
+        s, src = _canon(t)
+        out[t] = {"sector": s, "sector_code": None, "sector_detail": None, "source": src}
+    return out
 
 
 def financial_map(root: Path, market: str, names, sectors: dict | None = None) -> dict:
@@ -172,9 +181,7 @@ def financial_map(root: Path, market: str, names, sectors: dict | None = None) -
     for t in sorted(names):
         i = sectors.get(t) or {}
         votes = [i.get("sector") == "Financial Services" if i.get("sector") else None]
-        if market == "india":
-            votes.append(i["sector_detail"] in FINANCIALS if i.get("sector_detail") else None)
-        else:
+        if market == "usa":
             votes.append(i["sec_sector"] == "Financials" if i.get("sec_sector") else None)
         known = [v for v in votes if v is not None]
         out[t] = (any(known) if known else None)
@@ -272,12 +279,16 @@ def checks(df, th: dict, quarter: dict | None, financial, session, listing=_NOT_
     listing: NSE security-list row (India), None if unavailable, or left out
     where no surveillance list applies (USA)."""
     g = {}
-    g["history"] = "PASS" if df is not None and len(df) >= MIN_BARS else "FAIL"
+    if df is None:                       # not downloaded yet: undecided, not failed
+        g["history"] = g["price_data"] = "UNKNOWN"
+    else:
+        g["history"] = "PASS" if len(df) >= MIN_BARS else "FAIL"
     tv = _traded_value(df)
     g["liquidity"] = ("UNKNOWN" if tv is None or th["min_traded_value"] is None
                       else "PASS" if tv >= th["min_traded_value"] else "FAIL")
-    g["price_data"] = ("FAIL" if df is None or df.empty or (df["close"] <= 0).any()
-                       else "PASS" if df.index.max() >= pd.Timestamp(session) else "STALE")
+    if df is not None:
+        g["price_data"] = ("FAIL" if df.empty or (df["close"] <= 0).any()
+                           else "PASS" if df.index.max() >= pd.Timestamp(session) else "STALE")
     de = (quarter or {}).get("debt_to_equity")
     ic = (quarter or {}).get("interest_coverage")
     ocf = (quarter or {}).get("operating_cash_flow")

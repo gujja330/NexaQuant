@@ -40,7 +40,7 @@ tmp_path-isolated except the explicitly read-only live checks.
 """
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -147,65 +147,51 @@ class TestLiveIndiaCoverage:
 
 class TestSectorFeaturesSeparatelyFromTheSectorColumn:
     """The CEO's warning · a populated `sector` does not make the four
-    sector_* features valid. They need a sector INDEX too."""
+    sector_* features valid - they need a measured sector return.
+
+    CEO 2026-12-04 · India's sector return is now the real equal-weight
+    20-day return of the sector's own universe members (NSE industry),
+    not an aliased index score; the alias table no longer feeds it. The
+    anti-fabrication rule is unchanged: a sector that cannot be measured
+    (fewer than 3 members) abstains - never reads as 0 / 'not a leader'."""
 
     @staticmethod
-    def _compute(tmp_path, labels, tickers_sectors, aliases=None):
-        from backend.canonical.schemas import CanonicalDataset, CanonicalFlowProxy
+    def _compute(tmp_path, members, monkeypatch):
+        """members: {ticker: (sector, close_20_days_ago, close_now)}."""
+        from types import SimpleNamespace
         from backend.feature_store.features import sector as S
-        rows = [CanonicalFlowProxy(market="india", symbol=k, label=k,
-                                   asof=date(2026, 11, 3), period_days=21,
-                                   return_pct=v, avg_dollar_volume=0.0,
-                                   currency="INR", source="test")
-                for k, v in labels.items()]
-        canon = {"flow_proxy": CanonicalDataset(
-            kind="flow_proxy", market="india", asof=date(2026, 11, 3),
-            n_rows=len(rows), rows=rows, source="test")}
-        if aliases is not None:
-            (tmp_path / "configs").mkdir(parents=True, exist_ok=True)
-            (tmp_path / "configs" / "india_sector_index_aliases.yaml").write_text(
-                "aliases:\n" + "".join("  %s: %s\n" % kv for kv in aliases.items()),
-                encoding="utf-8")
-        import backend.shared.sector_map as SM
-        orig = SM.india_ticker_sector
-        SM.india_ticker_sector = lambda root=None: dict(tickers_sectors)
-        try:
-            return S.compute(canon, list(tickers_sectors), date(2026, 11, 3),
-                             "india", repo_root=tmp_path)
-        finally:
-            SM.india_ticker_sector = orig
+        rows = []
+        for t, (_sec, a, b) in members.items():
+            for i in range(25):
+                rows.append(SimpleNamespace(symbol=t, date=date(2026, 11, 1) + timedelta(days=i),
+                                            close=a if i < 5 else b))
+        monkeypatch.setattr(S, "_ticker_sector_map",
+                            lambda root, m, u=(): {t: v[0] for t, v in members.items()})
+        return S.compute({"bar": SimpleNamespace(rows=rows)}, list(members),
+                         date(2026, 11, 30), "india", repo_root=tmp_path)
 
-    def test_a_sector_with_an_index_gets_its_features(self, tmp_path):
-        out = self._compute(tmp_path, {"IT": 5.0, "Pharma": 2.0, "Auto": -1.0},
-                            {"TCS": "IT"})
-        assert out["TCS"]["sector"] == "IT"
+    def test_a_sector_with_an_index_gets_its_features(self, tmp_path, monkeypatch):
+        it = {t: ("Information Technology", 100.0, 105.0) for t in ("TCS", "INFY", "WIPRO")}
+        au = {t: ("Automobile and Auto Components", 100.0, 99.0) for t in ("MARUTI", "TVSMOTOR", "EICHERMOT")}
+        out = self._compute(tmp_path, {**it, **au}, monkeypatch)
+        assert out["TCS"]["sector"] == "Information Technology"
         assert out["TCS"]["sector_return_1m_pct"] == 5.0
         assert out["TCS"]["sector_rank"] == 1
         assert out["TCS"]["sector_is_leader"] == 1
 
     def test_a_sector_with_NO_index_abstains_rather_than_scoring_zero(self,
-                                                                     tmp_path):
+                                                                     tmp_path, monkeypatch):
         """The fabrication · rank unknown used to mean is_leader = 0."""
-        out = self._compute(tmp_path, {"IT": 5.0}, {"ULTRACEMCO": "Cement"})
+        it = {t: ("Information Technology", 100.0, 105.0) for t in ("TCS", "INFY", "WIPRO")}
+        out = self._compute(tmp_path, {**it, "ULTRACEMCO": ("Construction Materials", 100.0, 90.0)},
+                            monkeypatch)
         f = out["ULTRACEMCO"]
-        assert f["sector"] == "Cement"          # classification IS known
-        assert f["sector_return_1m_pct"] is None
+        assert f["sector"] == "Construction Materials"      # classification IS known
+        assert f["sector_return_1m_pct"] is None            # one member: not measured
         assert f["sector_rank"] is None
         assert f["sector_is_leader"] is None, (
             "an unmeasured sector must not be reported as 'not a leader'")
         assert f["sector_is_laggard"] is None
-
-    def test_an_alias_reconciles_pure_label_variance(self, tmp_path):
-        out = self._compute(tmp_path, {"Consumption": 7.0, "IT": 1.0},
-                            {"TITAN": "Consumer"},
-                            aliases={"Consumer": "Consumption"})
-        assert out["TITAN"]["sector"] == "Consumer"
-        assert out["TITAN"]["sector_return_1m_pct"] == 7.0
-
-    def test_without_the_alias_the_same_ticker_abstains(self, tmp_path):
-        out = self._compute(tmp_path, {"Consumption": 7.0, "IT": 1.0},
-                            {"TITAN": "Consumer"}, aliases={})
-        assert out["TITAN"]["sector_return_1m_pct"] is None
 
     def test_proposed_aliases_are_not_silently_enabled(self):
         """`Financials -> Banking` is a modelling claim, not a string fix."""
@@ -225,17 +211,25 @@ class TestSectorFeaturesSeparatelyFromTheSectorColumn:
         assert a == {"Consumer": "Consumption", "Infra": "Infrastructure"}
 
 
-class TestUsaIsUntouched:
-    def test_usa_sector_source_is_still_the_universe_file(self, tmp_path):
-        """The shared builder change must not reach USA."""
-        from backend.feature_store.features.sector import _ticker_sector_map
+class TestUsaSectorSource:
+    def test_usa_sector_comes_from_gics_then_the_universe_file(self, tmp_path):
+        """CEO 2026-12-04 · the universe file said 'Unknown' for every name,
+        so USA sector features were empty. GICS is the source; the universe
+        file is only a fallback, in the sector-ETF vocabulary."""
         import json
+        import pandas as pd
+        from backend.feature_store.features.sector import _ticker_sector_map, _USA_SECTOR_TO_ETF
+        ref = tmp_path / "data" / "reference" / "usa"
+        ref.mkdir(parents=True)
+        pd.DataFrame({"Symbol": ["AAPL"], "Security": ["Apple"], "GICS Sector": ["Information Technology"],
+                      "GICS Sub-Industry": ["Hardware"]}).to_csv(ref / "sp500_constituents.csv", index=False)
         (tmp_path / "usa" / "reports").mkdir(parents=True, exist_ok=True)
         (tmp_path / "usa" / "reports" / "universe.json").write_text(
-            json.dumps({"tickers": [{"symbol": "AAPL", "sector": "Tech"}]}),
-            encoding="utf-8")
-        m = _ticker_sector_map(tmp_path, "usa")
-        assert m == {"AAPL": "Tech"}
+            json.dumps({"tickers": [{"symbol": "AAPL", "sector": "Unknown"},
+                                    {"symbol": "XOM", "sector": "Energy"}]}), encoding="utf-8")
+        m = _ticker_sector_map(tmp_path, "usa", ["AAPL", "XOM"])
+        assert m == {"AAPL": "Technology", "XOM": "Energy"}
+        assert set(m.values()) <= set(_USA_SECTOR_TO_ETF)
 
 
 class TestPlaceholdersAreNotClassifications:
@@ -270,7 +264,8 @@ class TestPlaceholdersAreNotClassifications:
 
     def test_the_sector_feature_computer_also_rejects_placeholders(self,
                                                                    tmp_path):
-        """The SECOND entry point · features/sector.py had its own lookup."""
+        """The SECOND entry point · features/sector.py had its own lookup.
+        A placeholder in the universe file never becomes a sector."""
         import json
         from backend.feature_store.features.sector import _ticker_sector_map
         (tmp_path / "usa" / "reports").mkdir(parents=True, exist_ok=True)
@@ -278,13 +273,9 @@ class TestPlaceholdersAreNotClassifications:
             json.dumps({"tickers": [{"symbol": "AAPL", "sector": "Unknown"},
                                     {"symbol": "MSFT", "sector": "Technology"}]}),
             encoding="utf-8")
-        m = _ticker_sector_map(tmp_path, "usa")
-        # the raw map still carries what the file says ...
-        assert m["AAPL"] == "Unknown"
-        # ... and the resolved feature must not
-        from backend.shared.sector_map import is_placeholder
-        assert is_placeholder(m["AAPL"])
-        assert not is_placeholder(m["MSFT"])
+        m = _ticker_sector_map(tmp_path, "usa", ["AAPL", "MSFT"])
+        assert "AAPL" not in m                     # unknown stays absent
+        assert m["MSFT"] == "Technology"
 
 
 class TestABareFormNeverOverwritesADirectMatch:

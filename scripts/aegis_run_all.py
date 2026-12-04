@@ -196,6 +196,12 @@ def main() -> int:
             ready = run_stage("freshness:india", ["scripts/check_data_freshness.py"], cwd=cwd, ready=ready)
             ready = run_stage("market-cap:india", ["-m", "india.nse_market_cap"], cwd=cwd, ready=ready)
         if not args.skip_regen:
+            # CEO 2026-12-04 · official sector lists (NSE industry / S&P GICS),
+            # refreshed weekly BEFORE features are built; offline-safe (keeps
+            # the cached list on any fetch failure; always exits 0).
+            ready = run_stage(f"sectors:{market}", [
+                "-m", "backend.shared.official_sectors", "--market", market, "--refresh",
+            ], cwd=cwd, ready=ready)
             if market == "india":
                 # CEO 2026-12-03: R1 removed completely (retired 2026-09-01).
                 ready = run_stage("regen:india:v2", [
@@ -277,6 +283,18 @@ def main() -> int:
             ready = run_stage(f"pick-quality:{market}", [
                 "-m", "backend.research.pick_quality", "--market", market,
             ], cwd=cwd, ready=ready)
+            # CEO 2026-12-04 · historical answer to "drop flagged picks?":
+            # every past pick flagged as of its entry day, replayed through
+            # the fixed-capital book (pre-registered; research only).
+            ready = run_stage(f"quality-study:{market}", [
+                "-m", "backend.research.quality_flag_study", "--market", market,
+            ], cwd=cwd, ready=ready)
+            if market == "usa":
+                # CEO 2026-12-04 · S&P 400 mid-cap shadow, phase 1: collect
+                # and screen only; scoring waits for India's Nifty 500 verdict.
+                ready = run_stage("wide-universe:usa", [
+                    "-m", "backend.research.wide_universe_usa", "--budget-seconds", "120",
+                ], cwd=cwd, ready=ready)
             ready = run_stage(f"contract:{market}", [
                 "-m", "backend.pipeline.contract.runner", "--market", market,
                 "--asof", args.asof, "--trigger", "manual",

@@ -67,7 +67,7 @@ class FeatureBuilder:
             return []
 
     # ── Ticker → sector lookup, used to fill identity.sector ────
-    def _ticker_sector(self, asof: "date | None" = None) -> dict[str, str]:
+    def _ticker_sector(self, asof: "date | None" = None, universe=None) -> dict[str, str]:
         if self.pit_mode and asof is not None:
             from backend.canonical.pit_provenance import sector_asof, PIT_UNAVAILABLE
             mapping, prov = sector_asof(self.repo_root, self.market.name, asof)
@@ -77,27 +77,21 @@ class FeatureBuilder:
                     "PIT_UNAVAILABLE: no committed sector map for %s on or before %s (%s)"
                     % (self.market.name, asof, prov.get("reason")))
             return mapping
-        import json
-        if self.market.name == "usa":
-            p = self.repo_root / "usa" / "reports" / "universe.json"
-            if not p.exists(): return {}
-            data = json.loads(p.read_text(encoding="utf-8"))
-            return {t["symbol"]: t.get("sector", "") for t in data.get("tickers", [])}
-        # CEO 2026-11-04 · this used to invert SECTORS, which is a FLAT
-        # ticker->sector map, and so iterated the CHARACTERS of each
-        # sector name: {'F': 'HDFCBANK', 'i': 'HDFCBANK', ...}. 30 keys,
-        # none of them a ticker, join rate 0 of 228. That single line is
-        # why `sector` was empty in every India snapshot and why all
-        # four sector_* features were 0% - the data was complete all
-        # along. The shared resolver owns the shape and REFUSES a
-        # malformed map instead of returning a plausible wrong one.
+        # CEO 2026-12-04 · official classification for both markets
+        # (backend/shared/official_sectors.py): USA = GICS sector (the
+        # universe file said 'Unknown' for every name), India = NSE
+        # industry (the hand-kept list disagreed with NSE on ~25 names).
+        from backend.shared.official_sectors import model_sector_map
+        from backend.shared.sector_map import normalize_ticker
+        if universe is None:
+            universe = self._universe(asof)          # callers may omit it
         try:
-            from backend.shared.sector_map import india_ticker_sector
-            return india_ticker_sector(self.repo_root)
+            m = model_sector_map(self.repo_root, self.market.name, list(universe or ()))
         except Exception as e:
-            print("    | WARN india sector map unavailable: %s: %s"
+            print("    | WARN official sector map unavailable: %s: %s"
                   % (type(e).__name__, e))
             return {}
+        return {normalize_ticker(t): s for t, s in m.items() if s}
 
     # ── The main call ───────────────────────────────────────────
     def build(self, asof: date | None = None) -> pd.DataFrame:
@@ -121,7 +115,7 @@ class FeatureBuilder:
         universe_tolerant = list(dict.fromkeys(list(universe) + universe_bare))
 
         # Identity columns (always filled)
-        sec_map = self._ticker_sector(asof)
+        sec_map = self._ticker_sector(asof, universe)
         as_iso = (asof or date.today()).isoformat()
         rows: dict[str, dict] = {}
         for t in universe:

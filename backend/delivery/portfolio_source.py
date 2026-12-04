@@ -98,6 +98,15 @@ def _sector_lookup(root: Path, market: str, ticker: str) -> str:
     real sector without duplicating the yfinance auto-fetch here.
     """
     tk = str(ticker or "").replace(".NS", "").replace(".BO", "").upper()
+    # 0 · CEO 2026-12-04 · official classification first (NSE industry /
+    #     GICS), the same source the canonical lifecycle uses.
+    try:
+        from backend.shared.official_sectors import display_sector
+        v, _src = display_sector(root, (market or "").lower(), tk)
+        if v:
+            return v
+    except Exception:
+        pass
     # 1 · sector_cache.json · shared with sender's _sector_for
     try:
         p = root / "reports" / "sector_cache.json"

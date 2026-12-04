@@ -129,6 +129,19 @@ def main() -> int:
         print(f"FATAL: universe '{active_name}' has no tickers")
         return 1
 
+    # CEO 2026-12-04 · official GICS sector + sub-industry (was 'Unknown'
+    # for every name). Cached S&P lists from backend/shared/official_sectors.py.
+    try:
+        from backend.shared.official_sectors import classification
+        _gics = classification(_ROOT, "usa")
+        for t in tickers:
+            o = _gics.get(str(t.get("symbol") or "").upper().replace(".", "-"))
+            if o and str(t.get("sector") or "Unknown") == "Unknown":
+                t["sector"], t["industry"] = o["sector"], o["industry"] or "Unknown"
+                t["sector_source"] = o["source"]
+    except Exception as _e:
+        print(f"[build_universe] WARN official sectors unavailable: {type(_e).__name__}: {_e}")
+
     # Deterministic output — sort by symbol
     tickers_sorted = sorted(tickers, key=lambda t: str(t.get("symbol") or ""))
 

@@ -769,12 +769,26 @@ def compute(root: Path, market: str, asof: str) -> dict:
     # one sector wearing two names, which silently splits any
     # sector-level tally. Normalized at the canonical layer so every
     # consumer sees one spelling.
+    # CEO 2026-12-04 · the OFFICIAL classification wins: NSE industry
+    # (India) and S&P's GICS sector (USA), from
+    # backend/shared/official_sectors.py. Yahoo's sector (sector_cache.json)
+    # disagreed with GICS on 21 USA names and is now only the fallback for
+    # names neither official list carries.
+    try:
+        from backend.shared.official_sectors import classification, display_sector
+        _official = classification(root, m)
+    except Exception:
+        _official, display_sector = {}, None
+    def _sector_of(ticker):
+        if _official and display_sector is not None:
+            s, _src = display_sector(root, m, ticker, _official)
+            if s:
+                return _norm_sector(s)
+        return _norm_sector(_sect.get(_norm_ticker(ticker), SECTOR_UNAVAILABLE))
     for _row in current:
-        _row["sector"] = _norm_sector(
-            _sect.get(_norm_ticker(_row.get("ticker")), SECTOR_UNAVAILABLE))
+        _row["sector"] = _sector_of(_row.get("ticker"))
     for _row in exits:
-        _row["sector"] = _norm_sector(
-            _sect.get(_norm_ticker(_row.get("ticker")), SECTOR_UNAVAILABLE))
+        _row["sector"] = _sector_of(_row.get("ticker"))
 
     # ── CURRENT MARKET CAP · only where a source actually exists ───────
     #

@@ -59,7 +59,12 @@ def universe(market: str) -> list:
             names |= set(pd.read_csv(wide)["Symbol"].astype(str))
         return sorted(names)
     u = json.loads((ROOT / "usa" / "reports" / "universe.json").read_text(encoding="utf-8"))
-    return sorted({str(t.get("symbol")) for t in (u.get("tickers") or []) if t.get("symbol")})
+    names = {str(t.get("symbol")) for t in (u.get("tickers") or []) if t.get("symbol")}
+    # S&P 400 mid-cap shadow names too (CEO 2026-12-04), so their gates have data.
+    wide = ROOT / "data" / "reference" / "usa" / "sp400_constituents.csv"
+    if wide.is_file():
+        names |= set(pd.read_csv(wide, dtype=str)["Symbol"].str.strip().str.replace(".", "-", regex=False))
+    return sorted(names)
 
 
 def _pick(frame: pd.DataFrame, labels, col):
