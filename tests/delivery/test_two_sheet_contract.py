@@ -397,8 +397,9 @@ def test_14_no_r3_or_research_in_workbook(market):
     # not precedence. R2 Action is still decided before any R3 value is
     # read, and R3 still writes nothing.
     assert len(r3_hdr) == 1, "more than one R3 column"
-    assert hdr.index(r3_hdr[0]) == hdr.index("Action") + 1, (
-        "R3 is not beside Action")
+    # SUPERSEDED 2026-12-04 · CEO "keep limited columns": the sheet shows 17
+    # reader columns first; R3 stays in the file (exactly once) but HIDDEN.
+    assert r3_hdr[0] not in w2.VISIBLE_CURRENT_COLUMNS
 
     # Research plumbing never reaches an investor sheet · unchanged.
     for bad in ("shadow_ledger", "Tier-1", "FDR", "Brier", "trial_count",
@@ -767,9 +768,11 @@ def test_current_carries_sector_cap_and_admission(market):
     # The renames must be complete, not additive.
     assert "Current Price" not in hdr
     assert "Dist to Stop %" not in hdr
-    # Exactly one R3 column, now immediately after Action.
+    # Exactly one R3 column. 2026-12-04: no longer beside Action - it is
+    # hidden behind the 17 reader columns, which are written first.
     assert hdr.count("R3 SHADOW") == 1
-    assert hdr.index("R3 SHADOW") == hdr.index("Action") + 1
+    from backend.delivery.sheets import workbook_two as w2
+    assert hdr[:17] == [c for c in w2.VISIBLE_CURRENT_COLUMNS if c in hdr]
 
 
 @pytest.mark.parametrize("market", ("india", "usa"))

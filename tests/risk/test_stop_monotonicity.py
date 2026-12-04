@@ -237,7 +237,9 @@ def test_monotonic_is_authorized_per_market():
         Path("configs/opportunity_registry.yaml").read_text(encoding="utf-8"))
     m = cfg["risk_engine"]["monotonic_stops"]
     assert m["india"] is True, "India authorization missing"
-    assert m["usa"] is False, "USA must NOT be on the monotonic path"
+    # CEO 2026-12-04 · USA authorized after backend/research/usa_stop_study
+    # (405 trades: severe 13.8% -> 7.4%, worst -53.8% -> -17.7%).
+    assert m["usa"] is True, "USA authorization (2026-12-04) missing"
 
 
 def test_unlisted_market_defaults_to_legacy():
@@ -249,7 +251,7 @@ def test_unlisted_market_defaults_to_legacy():
 
 
 def test_usa_path_never_loads_a_prior_stop():
-    """USA must behave exactly as it did before this change."""
+    """The prior stop is loaded only for AUTHORIZED markets (gate intact)."""
     import inspect
     src = inspect.getsource(dr.compute)
     assert "load_prior_stops(root, market) if _mono else {}" in src, (

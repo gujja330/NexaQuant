@@ -121,6 +121,22 @@ CURRENT_COLUMNS = _with_r3(CURRENT_COLUMNS_R2)
 
 HIDDEN_EXIT_COLUMNS = ("Market", "Engine", "Position ID", "Source")
 
+
+def display_order(columns: list, visible=None) -> list:
+    """Source indices in display order: visible columns first, in the
+    VISIBLE_CURRENT_COLUMNS order, then every other column in its
+    original order."""
+    visible = VISIBLE_CURRENT_COLUMNS if visible is None else visible
+    rank = {n: i for i, n in enumerate(visible)}
+    first = sorted((i for i, c in enumerate(columns) if c in rank), key=lambda i: rank[columns[i]])
+    return first + [i for i, c in enumerate(columns) if c not in rank]
+
+
+def _permute(values: list, perm: list) -> list:
+    if len(values) != len(perm):
+        raise ValueError("row has %d cells for %d columns" % (len(values), len(perm)))
+    return [values[i] for i in perm]
+
 # The columns a reader sees on CURRENT (CEO 2026-12-04, "keep limited
 # columns"); the rest stay in the file, hidden, for the delivery gates.
 VISIBLE_CURRENT_COLUMNS = (
@@ -595,15 +611,24 @@ def emit_current(wb, d: dict):
         ws.row_dimensions[6].height = 30
     except Exception:
         pass                      # older openpyxl · plain text stays
-    _header(ws, columns, 7)
+    # DISPLAY ORDER (CEO 2026-12-04): phone and Telegram previews ignore
+    # "hidden", so the 17 reader columns are written FIRST and the
+    # gate-only columns after them (still hidden). Values are permuted
+    # with the header, and widths/styling/hiding are applied by NAME, so
+    # every consumer that reads by header keeps working.
+    _src_columns = list(columns)
+    _perm = display_order(_src_columns)
+    columns = [_src_columns[i] for i in _perm]
+    _widths = {}
     if decision_layout:
-        for i, width in enumerate((27, 31, 19, 20, 17, 20, 25, 17, 17, 32, 19, 20, 43), len(CURRENT_COLUMNS) + 1):
-            ws.column_dimensions[get_column_letter(i)].width = width
+        for i, width in enumerate((27, 31, 19, 20, 17, 20, 25, 17, 17, 32, 19, 20, 43), len(CURRENT_COLUMNS)):
+            _widths[_src_columns[i]] = width
+    _header(ws, columns, 7)
     # A capitalisation is a 12-digit number. Left raw it reads as noise
     # (213353612143.8); grouped it reads as a size. The stored value is
     # unchanged - this is display only, so a reader can still compute on
     # the cell.
-    _cap_col = CURRENT_COLUMNS.index("Current Market Cap") + 1
+    _cap_col = columns.index("Current Market Cap") + 1
     for i, w in enumerate([9, 12,
                            14, 8,       # Buy Now · Entry Grade
                            11, 11, 12,  # Entry Swing % · Daily Swing % · Confidence %
@@ -612,11 +637,15 @@ def emit_current(wb, d: dict):
                            20, 12,
                            10,          # Days Held · beside Entry Date
                            12, 13, 17, 10,
-                           20, 18, 16, 8, 12, 13, 15, 17, 12, 30, 50], 1):
-        ws.column_dimensions[get_column_letter(i)].width = w
+                           20, 18, 16, 8, 12, 13, 15, 17, 12, 30, 50]):
+        if i < len(_src_columns):
+            _widths.setdefault(_src_columns[i], w)
+    for _i, _name in enumerate(columns, 1):
+        if _name in _widths:
+            ws.column_dimensions[get_column_letter(_i)].width = _widths[_name]
     r = 8
     for row in rows:
-        _write_row(ws, [
+        _write_row(ws, _permute([
             row.get("market"), row.get("ticker"),
             row.get("buy_now") or "",
             _fmt(row.get("entry_grade"), "—"),
@@ -666,7 +695,7 @@ def emit_current(wb, d: dict):
             row.get("position_id"), row.get("reason"),
             *(_decision_cells(row, d.get("market", "")) if decision_layout
               else []),
-        ], r, pnl_col_idx=None if decision_layout else columns.index("P&L %") + 1)
+        ], _perm), r, pnl_col_idx=None if decision_layout else columns.index("P&L %") + 1)
         if not decision_layout:
             _style_pnl_text(ws.cell(r, columns.index("P&L %") + 1))
         _c = ws.cell(r, _cap_col)
@@ -809,13 +838,17 @@ def emit_exit_history(wb, d: dict):
                   % (sum(1 for x in _rp if x > 0), len(_rp),
                      sum(_rp) / len(_rp))) if _rp else "",
                  len(_bx))), n, 3)
-    _header(ws, EXIT_COLUMNS, 4)
-    for i, w in enumerate([12, 12, 20, 9, 10, 20, 12, 12, 12, 15, 13, 26,
-                           15, 30, 30, 24], 1):
+    # Same display rule as CURRENT: reader columns first, hidden ones last.
+    _xperm = ([i for i, c in enumerate(EXIT_COLUMNS) if c not in HIDDEN_EXIT_COLUMNS]
+              + [i for i, c in enumerate(EXIT_COLUMNS) if c in HIDDEN_EXIT_COLUMNS])
+    xcols = [EXIT_COLUMNS[i] for i in _xperm]
+    _header(ws, xcols, 4)
+    for i, w in enumerate(_permute([12, 12, 20, 9, 10, 20, 12, 12, 12, 15, 13, 26,
+                                    15, 30, 30, 24], _xperm), 1):
         ws.column_dimensions[get_column_letter(i)].width = w
     r = 5
     for e in rows:
-        _write_row(ws, [
+        _write_row(ws, _permute([
             e.get("exit_date"), e.get("ticker"),
             # Rendered, not resolved · the lifecycle layer attached this
             # from the canonical sector cache. Deriving it here would
@@ -835,16 +868,16 @@ def emit_exit_history(wb, d: dict):
             # USA), so the honest cell says why it is empty.
             _fmt(e.get("entry_confidence_pct"), "Historical score unavailable"),
             e.get("exit_trigger"), e.get("position_id"), e.get("source"),
-        ], r, pnl_col_idx=None if str(d.get("market", "")).lower() == "india"
-           else EXIT_COLUMNS.index("P&L %") + 1)
+        ], _xperm), r, pnl_col_idx=None if str(d.get("market", "")).lower() == "india"
+           else xcols.index("P&L %") + 1)
         if str(d.get("market", "")).lower() != "india":
-            _style_pnl_text(ws.cell(r, EXIT_COLUMNS.index("P&L %") + 1))
+            _style_pnl_text(ws.cell(r, xcols.index("P&L %") + 1))
         r += 1
     if str(d.get("market", "")).lower() == "india":
-        _style_india_table(ws, EXIT_COLUMNS, 4, r - 1)
+        _style_india_table(ws, xcols, 4, r - 1)
     # CEO 2026-12-04 · "keep limited columns": constant or internal columns
     # are hidden (not removed - validators read them).
-    for _i, _name in enumerate(EXIT_COLUMNS, 1):
+    for _i, _name in enumerate(xcols, 1):
         if _name in HIDDEN_EXIT_COLUMNS:
             ws.column_dimensions[get_column_letter(_i)].hidden = True
     if not rows:

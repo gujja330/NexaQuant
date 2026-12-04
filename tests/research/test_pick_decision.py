@@ -88,3 +88,15 @@ def test_every_visible_column_exists_in_the_sheet():
         assert name in shown
     assert set(w2.HIDDEN_EXIT_COLUMNS) <= set(w2.EXIT_COLUMNS)
     assert "P&L %" not in w2.HIDDEN_EXIT_COLUMNS and "Record Type" not in w2.HIDDEN_EXIT_COLUMNS
+
+
+def test_reader_columns_come_first_for_phone_viewers():
+    """Phone/Telegram previews ignore hidden columns: the 17 must lead."""
+    from backend.delivery.sheets import workbook_two as w2
+    cols = w2.INDIA_CURRENT_COLUMNS
+    shown = [cols[i] for i in w2.display_order(cols)]
+    assert shown[:17] == [c for c in w2.VISIBLE_CURRENT_COLUMNS if c in cols]
+    assert shown[0] == "Ticker" and shown[1] == "Buy Now"
+    assert sorted(shown) == sorted(cols), "nothing dropped, only reordered"
+    vals = list(range(len(cols)))
+    assert w2._permute(vals, w2.display_order(cols)) == w2.display_order(cols)
