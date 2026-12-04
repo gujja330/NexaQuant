@@ -989,6 +989,16 @@ _SECTOR_ALIASES = {
     "consumer defensive": "Consumer Defensive",
     "consumer discretionary": "Consumer Cyclical",
     "consumer cyclical": "Consumer Cyclical",
+    # CEO 2026-12-04 · the older USA vintage (core/usa_sectors.py short
+    # names) still sat in sector_cache.json for 128 tickers, so the USA
+    # workbook showed "Consumer Disc"/"Staples"/"Communication"/
+    # "Materials" beside their full names.
+    "consumer disc": "Consumer Cyclical",
+    "staples": "Consumer Defensive",
+    "communication": "Communication Services",
+    "communication services": "Communication Services",
+    "materials": "Basic Materials",
+    "basic materials": "Basic Materials",
 }
 
 # A capitalisation label is NOT a sector, and a liquidity bucket is NOT a

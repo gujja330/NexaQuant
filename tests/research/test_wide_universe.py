@@ -12,12 +12,13 @@ def _bars(root, sym, n, value=1e9, last="2026-12-02"):
 
 
 TH = {"min_traded_value": 5e8, "max_debt_to_equity": 1.5, "min_interest_coverage": 3.0}
+OK = {"series": "EQ", "band": "20", "remarks": ""}
 
 
 def test_eligible_only_when_every_gate_passes(tmp_path):
     _bars(tmp_path, "GOOD", 300)
     q = {"debt_to_equity": 0.4, "interest_coverage": 9.0, "operating_cash_flow": 10.0}
-    assert w.gate(tmp_path, "GOOD", "Capital Goods", TH, q, "2026-12-02")["verdict"] == "ELIGIBLE"
+    assert w.gate(tmp_path, "GOOD", "Capital Goods", TH, q, "2026-12-02", OK)["verdict"] == "ELIGIBLE"
 
 
 def test_debt_heavy_and_thin_names_fail(tmp_path):
@@ -37,5 +38,27 @@ def test_missing_fundamentals_are_pending_not_passed(tmp_path):
 
 def test_banks_are_exempt_from_debt_gates(tmp_path):
     _bars(tmp_path, "BANK", 300)
-    r = w.gate(tmp_path, "BANK", "Financial Services", TH, None, "2026-12-02")
+    r = w.gate(tmp_path, "BANK", "Financial Services", TH, None, "2026-12-02", OK)
     assert r["verdict"] == "ELIGIBLE" and r["gates"]["debt"] == "EXEMPT"
+
+
+def test_nse_surveillance_fails_and_a_missing_list_is_pending(tmp_path):
+    """CEO 2026-12-04: trade-for-trade, GSM/ASM or a <=5% band = FAIL."""
+    _bars(tmp_path, "T2T", 300)
+    q = {"debt_to_equity": 0.4, "interest_coverage": 9.0, "operating_cash_flow": 10.0}
+    for info in ({"series": "BE", "band": "5", "remarks": ""},
+                 {"series": "EQ", "band": "20", "remarks": "GSM STAGE - 0"},
+                 {"series": "EQ", "band": "2", "remarks": ""}):
+        r = w.gate(tmp_path, "T2T", "Capital Goods", TH, q, "2026-12-02", info)
+        assert r["verdict"] == "FAIL" and r["gates"]["surveillance"] == "FAIL"
+    assert w.surveillance_status({"series": "EQ", "band": "No Band", "remarks": ""}) == "PASS"
+    assert w.gate(tmp_path, "T2T", "Capital Goods", TH, q, "2026-12-02", None)["verdict"] == "PENDING"
+
+
+def test_usa_checks_have_no_surveillance_gate_and_unknown_sector_is_not_passed(tmp_path):
+    _bars(tmp_path, "X", 300)
+    df = w._read(tmp_path / w.WIDE_DIR / "X_D1.parquet")
+    q = {"debt_to_equity": 0.4, "interest_coverage": 9.0, "operating_cash_flow": 10.0}
+    r = w.checks(df, TH, q, False, "2026-12-02")
+    assert "surveillance" not in r["gates"] and r["verdict"] == "ELIGIBLE"
+    assert w.checks(df, TH, q, None, "2026-12-02")["verdict"] == "PENDING"

@@ -21,6 +21,12 @@ starts accumulating now.
               interest    interest cover >= 10th percentile of today's
                           universe (financials exempt)
               cash        latest quarterly operating cash flow > 0
+            surveillance  NSE's daily security list (sec_list.csv): FAIL when
+                          NSE moved the stock to trade-for-trade (series
+                          BE/BZ), put it in GSM/ASM, or cut its price band to
+                          5% or less. (Added 2026-12-04. NSE's full ASM list
+                          is only on its blocked API, so ASM is caught only
+                          where NSE also notes it in this file.)
             Fundamentals come from the dated archive
             (backend.ingest.fundamentals_history); a name with no quarter yet
             is UNKNOWN for that gate, never silently passed.
@@ -49,8 +55,14 @@ LIST_URL = "https://nsearchives.nseindia.com/content/indices/ind_nifty500list.cs
 LIST_CACHE = Path("data/reference/nse/ind_nifty500list.csv")
 WIDE_DIR = Path("data/raw/india_wide")
 LIST_MAX_AGE_DAYS = 7
+SEC_LIST_URL = "https://nsearchives.nseindia.com/content/equities/sec_list.csv"
+SEC_LIST_CACHE = Path("data/reference/nse/sec_list.csv")
+SEC_LIST_REFRESH_H = 18
+SEC_LIST_MAX_AGE_DAYS = 4        # older than this = surveillance UNKNOWN
+SURVEILLANCE_SERIES = {"BE", "BZ"}
 MIN_BARS = 250
 FINANCIALS = {"Financial Services"}
+PRICE_DIRS = {"india": Path("data/raw/india"), "usa": Path("usa/data/raw/us")}
 
 
 def nifty500(root: Path) -> pd.DataFrame:
@@ -69,9 +81,104 @@ def nifty500(root: Path) -> pd.DataFrame:
     return pd.read_csv(p) if p.is_file() else pd.DataFrame(columns=["Symbol", "Industry"])
 
 
-def current_universe() -> set:
+def current_universe(market: str = "india") -> set:
+    if market == "usa":
+        u = json.loads((ROOT / "usa" / "reports" / "universe.json").read_text(encoding="utf-8"))
+        return {str(t["symbol"]) for t in (u.get("tickers") or []) if t.get("symbol")}
     from india.data_nse import UNIVERSE
     return {s.replace(".NS", "") for s in UNIVERSE if not s.startswith("^")}
+
+
+def surveillance(root: Path):
+    """{symbol: {series, band, remarks}} from NSE's daily security list, or
+    None when no list newer than SEC_LIST_MAX_AGE_DAYS is available."""
+    p = Path(root) / SEC_LIST_CACHE
+    if not (p.is_file() and time.time() - p.stat().st_mtime < SEC_LIST_REFRESH_H * 3600):
+        try:
+            body = urllib.request.urlopen(urllib.request.Request(
+                SEC_LIST_URL, headers={"User-Agent": "Mozilla/5.0"}), timeout=30).read()
+            df = pd.read_csv(io.BytesIO(body))
+            df.columns = [str(c).strip() for c in df.columns]
+            if {"Symbol", "Series", "Band", "Remarks"} <= set(df.columns) and len(df) >= 1000:
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_bytes(body)
+        except Exception as error:
+            print(f"  NSE security list not refreshed ({type(error).__name__}); using cache")
+    if not p.is_file() or time.time() - p.stat().st_mtime > SEC_LIST_MAX_AGE_DAYS * 86400:
+        return None
+    df = pd.read_csv(p, dtype=str)
+    df.columns = [str(c).strip() for c in df.columns]
+    out = {}
+    for r in df.itertuples(index=False):
+        sym = str(r.Symbol).strip()
+        info = {"series": str(r.Series).strip(), "band": str(r.Band).strip(),
+                "remarks": str(r.Remarks).strip().strip("-").strip()}
+        # a symbol can appear in several series; keep the most restrictive
+        if sym not in out or surveillance_status(info) == "FAIL":
+            out[sym] = info
+    return out
+
+
+def surveillance_status(info) -> str:
+    if not info:
+        return "UNKNOWN"
+    remarks = info.get("remarks", "").upper()
+    try:
+        band = float(info.get("band"))
+    except (TypeError, ValueError):
+        band = None                                    # "No Band" = derivatives names
+    if (info.get("series") in SURVEILLANCE_SERIES or "GSM" in remarks or "ASM" in remarks
+            or (band is not None and band <= 5)):
+        return "FAIL"
+    return "PASS"
+
+
+def sector_info(root: Path, market: str, names) -> dict:
+    """{ticker: {sector, sector_code, sector_detail, source}}.
+
+    sector  the SAME name the workbook shows: reports/sector_cache.json
+            through the canonical lifecycle's one-spelling normaliser
+            (11 standard sectors, e.g. "Financial Services").
+    detail  India: NSE's own industry from the Nifty 500 list.
+            USA: the SEC filing's SIC code and description.
+    Unknown stays None - never guessed."""
+    from backend.delivery.lifecycle.canonical_daily_lifecycle import (
+        SECTOR_UNAVAILABLE, _norm_sector, _norm_ticker, _sector_cache)
+    names = sorted(names)
+    cache = _sector_cache(Path(root), market)
+    def _canon(t):
+        v = _norm_sector(cache.get(_norm_ticker(t)))
+        return None if v == SECTOR_UNAVAILABLE else v
+    if market == "usa":
+        from backend.shared.usa_sector_resolver import resolve_many
+        res = resolve_many(Path(root), names)
+        return {t: {"sector": _canon(t),
+                    "sector_code": getattr(res.get(t), "sic_code", None) or None,
+                    "sector_detail": getattr(res.get(t), "sic_description", None) or None,
+                    "sec_sector": getattr(res.get(t), "sector", None) or None,
+                    "source": "sector_cache + SEC SIC"} for t in names}
+    lst = nifty500(root)
+    ind = dict(zip(lst["Symbol"].astype(str), lst["Industry"].astype(str)))
+    return {t: {"sector": _canon(t), "sector_code": None, "sector_detail": ind.get(t),
+                "source": "sector_cache + NSE industry"} for t in names}
+
+
+def financial_map(root: Path, market: str, names, sectors: dict | None = None) -> dict:
+    """{ticker: True/False}, or None when no source knows the sector.
+    Financial if the workbook sector is Financial Services, or NSE's
+    industry (India) / the SEC classification (USA) says so."""
+    sectors = sectors if sectors is not None else sector_info(root, market, names)
+    out = {}
+    for t in sorted(names):
+        i = sectors.get(t) or {}
+        votes = [i.get("sector") == "Financial Services" if i.get("sector") else None]
+        if market == "india":
+            votes.append(i["sector_detail"] in FINANCIALS if i.get("sector_detail") else None)
+        else:
+            votes.append(i["sec_sector"] == "Financials" if i.get("sec_sector") else None)
+        known = [v for v in votes if v is not None]
+        out[t] = (any(known) if known else None)
+    return out
 
 
 def _read(p: Path):
@@ -132,27 +239,38 @@ def _traded_value(df) -> float | None:
     return float((tail["close"] * tail["volume"]).median())
 
 
-def thresholds(root: Path) -> dict:
-    """Gate levels from today's scored India universe (never hand-set)."""
+def thresholds(root: Path, market: str = "india", fin: dict | None = None) -> dict:
+    """Gate levels from today's scored universe of `market` (never hand-set).
+    Debt and interest levels come from non-financial names only: banks'
+    debt is their raw material and would loosen the bar for everyone else."""
     from backend.ingest.fundamentals_history import as_of
-    tv = [_traded_value(_read(Path(root) / "data/raw/india" / f"{s}_D1.parquet"))
-          for s in sorted(current_universe())]
-    tv = pd.Series([v for v in tv if v])
-    q = as_of(root, "india", date.today())
-    core = q[q["ticker"].isin(current_universe())] if len(q) else q
-    de = pd.Series([r["quarter"].get("debt_to_equity") for _, r in core.iterrows()
-                    if r["quarter"] and r["quarter"].get("debt_to_equity") is not None]) if len(core) else pd.Series([], dtype=float)
-    ic = pd.Series([r["quarter"].get("interest_coverage") for _, r in core.iterrows()
-                    if r["quarter"] and r["quarter"].get("interest_coverage") is not None]) if len(core) else pd.Series([], dtype=float)
+    names = current_universe(market)
+    frames = {s: _read(Path(root) / PRICE_DIRS[market] / f"{s}_D1.parquet") for s in sorted(names)}
+    tv = pd.Series([v for v in (_traded_value(df) for df in frames.values()) if v])
+    last = pd.Series([df.index.max() for df in frames.values() if df is not None and not df.empty])
+    q = as_of(root, market, date.today())
+    fin = fin if fin is not None else financial_map(root, market, names)
+    core = q[q["ticker"].isin({t for t in names if fin.get(t) is False})] if len(q) else q
+    def _vals(key):
+        return pd.Series([r["quarter"].get(key) for _, r in core.iterrows()
+                          if r["quarter"] and r["quarter"].get(key) is not None], dtype=float) \
+            if len(core) else pd.Series([], dtype=float)
+    de, ic = _vals("debt_to_equity"), _vals("interest_coverage")
     return {"min_traded_value": float(tv.quantile(0.10)) if len(tv) else None,
             "max_debt_to_equity": float(de.quantile(0.90)) if len(de) >= 30 else None,
             "min_interest_coverage": float(ic.quantile(0.10)) if len(ic) >= 30 else None,
+            "latest_session": last.mode().iloc[0].date().isoformat() if len(last) else None,
             "basis": {"traded_value_names": int(len(tv)), "debt_names": int(len(de)),
                       "interest_names": int(len(ic))}}
 
 
-def gate(root: Path, sym: str, industry: str, th: dict, quarter: dict | None, session) -> dict:
-    df = _read(Path(root) / WIDE_DIR / f"{sym}_D1.parquet")
+_NOT_APPLICABLE = object()
+
+
+def checks(df, th: dict, quarter: dict | None, financial, session, listing=_NOT_APPLICABLE) -> dict:
+    """The gates for one name. financial: True/False, or None if unknown.
+    listing: NSE security-list row (India), None if unavailable, or left out
+    where no surveillance list applies (USA)."""
     g = {}
     g["history"] = "PASS" if df is not None and len(df) >= MIN_BARS else "FAIL"
     tv = _traded_value(df)
@@ -160,20 +278,31 @@ def gate(root: Path, sym: str, industry: str, th: dict, quarter: dict | None, se
                       else "PASS" if tv >= th["min_traded_value"] else "FAIL")
     g["price_data"] = ("FAIL" if df is None or df.empty or (df["close"] <= 0).any()
                        else "PASS" if df.index.max() >= pd.Timestamp(session) else "STALE")
-    fin = industry in FINANCIALS
     de = (quarter or {}).get("debt_to_equity")
     ic = (quarter or {}).get("interest_coverage")
     ocf = (quarter or {}).get("operating_cash_flow")
-    g["debt"] = ("EXEMPT" if fin else "UNKNOWN" if de is None or th["max_debt_to_equity"] is None
-                 else "PASS" if de <= th["max_debt_to_equity"] else "FAIL")
-    g["interest"] = ("EXEMPT" if fin else "UNKNOWN" if ic is None or th["min_interest_coverage"] is None
-                     else "PASS" if ic >= th["min_interest_coverage"] else "FAIL")
-    g["cash_flow"] = ("EXEMPT" if fin else "UNKNOWN" if ocf is None else "PASS" if ocf > 0 else "FAIL")
+    def _fund(value, limit, ok):
+        if financial is True:
+            return "EXEMPT"
+        if value is None or limit is None or financial is None:
+            return "UNKNOWN"
+        return "PASS" if ok(value, limit) else "FAIL"
+    g["debt"] = _fund(de, th["max_debt_to_equity"], lambda v, l: v <= l)
+    g["interest"] = _fund(ic, th["min_interest_coverage"], lambda v, l: v >= l)
+    g["cash_flow"] = _fund(ocf, 0.0, lambda v, l: v > l)
+    if listing is not _NOT_APPLICABLE:
+        g["surveillance"] = surveillance_status(listing)
     vals = set(g.values())
     verdict = "FAIL" if "FAIL" in vals else "PENDING" if vals & {"UNKNOWN", "STALE"} else "ELIGIBLE"
-    return {"symbol": sym, "industry": industry, "gates": g, "verdict": verdict,
-            "traded_value": round(tv, 0) if tv else None, "debt_to_equity": de,
-            "interest_coverage": ic, "operating_cash_flow": ocf}
+    return {"gates": g, "verdict": verdict, "traded_value": round(tv, 0) if tv else None,
+            "debt_to_equity": de, "interest_coverage": ic, "operating_cash_flow": ocf}
+
+
+def gate(root: Path, sym: str, industry: str, th: dict, quarter: dict | None, session,
+         listing=None) -> dict:
+    df = _read(Path(root) / WIDE_DIR / f"{sym}_D1.parquet")
+    r = checks(df, th, quarter, industry in FINANCIALS, session, listing)
+    return {"symbol": sym, "industry": industry, **r}
 
 
 def run(root: Path, budget_s: float) -> dict:
@@ -187,13 +316,16 @@ def run(root: Path, budget_s: float) -> dict:
     q = as_of(root, "india", date.today())
     qmap = {r["ticker"]: r["quarter"] for _, r in q.iterrows()} if len(q) else {}
     session = completed_nse_session()
-    rows = [gate(root, r.Symbol, r.Industry, th, qmap.get(r.Symbol), session)
+    listings = surveillance(root)
+    rows = [gate(root, r.Symbol, r.Industry, th, qmap.get(r.Symbol), session,
+                 (listings or {}).get(r.Symbol))
             for r in extra.itertuples()]
     counts = pd.Series([r["verdict"] for r in rows]).value_counts().to_dict() if rows else {}
     out = {"schema": "aegis.research.wide_universe.v1", "market": "india", "mode": "SHADOW",
            "asof": date.today().isoformat(), "session": session.isoformat(),
            "nifty500_names": int(len(lst)), "already_scored": int(len(lst) - len(extra)),
            "extra_names": int(len(extra)), "verdicts": counts, "thresholds": th,
+           "surveillance_list": "loaded" if listings is not None else "UNAVAILABLE (gate UNKNOWN)",
            "price_refresh": prices, "names": rows}
     p = Path(root) / "reports" / "research" / "wide_universe_india.json"
     p.parent.mkdir(parents=True, exist_ok=True)

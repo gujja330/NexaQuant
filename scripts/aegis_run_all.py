@@ -271,6 +271,12 @@ def main() -> int:
                 ready = run_stage("wide-universe:india", [
                     "-m", "backend.research.wide_universe", "--budget-seconds", "120",
                 ], cwd=cwd, ready=ready)
+            # CEO 2026-12-04 · quality flags (debt, interest, cash flow,
+            # liquidity, India surveillance) on the CURRENT picks. Labels and
+            # tracks only - picks/XLSX/Telegram unchanged; always exits 0.
+            ready = run_stage(f"pick-quality:{market}", [
+                "-m", "backend.research.pick_quality", "--market", market,
+            ], cwd=cwd, ready=ready)
             ready = run_stage(f"contract:{market}", [
                 "-m", "backend.pipeline.contract.runner", "--market", market,
                 "--asof", args.asof, "--trigger", "manual",
