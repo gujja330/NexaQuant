@@ -31,7 +31,9 @@ class TestPickPriority:
 
     @pytest.fixture(autouse=True)
     def _cfg(self, monkeypatch):
-        monkeypatch.setattr(P, "load_config", lambda root: dict(P.DEFAULTS))
+        # these tests exercise the (now opt-in) class/sector features
+        monkeypatch.setattr(P, "load_config", lambda root: dict(
+            P.DEFAULTS, use_class_adjustment=True, spread_sectors=True))
         monkeypatch.setattr(P, "_momentum_6m", lambda root, m, t: None)
 
     def test_usa_evidence_ranks_first_time_names_above_reentries(self, tmp_path):

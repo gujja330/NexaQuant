@@ -89,7 +89,15 @@ risk_engine:
       india:          true
       usa:            true
     w_confidence:     0.5
-    w_momentum:       0.5
+    # CEO 2026-12-04 · momentum replaced by Entry Swing % (smaller = better);
+    # see backend/research/pick_selector_study.py
+    w_swing:          0.5
+    swing_cap:
+      india:          2.0    # NEW above this is SKIP (5/5 blocks)
+      usa:            null   # preference only in USA (3/5 blocks)
+    # 2026-12-04 · both made the two BUYs worse when tested with swing+conf
+    use_class_adjustment: false
+    spread_sectors:       false
     class_scale_pp:   5.0    # 5pp of 20-day expectancy = 1.0 of score
     class_cap:        0.5
     min_dates:        10

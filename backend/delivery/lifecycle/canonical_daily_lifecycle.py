@@ -381,6 +381,35 @@ def blocking_freshness(freshness: list) -> list:
     return out
 
 
+SWING_DAYS = 20
+
+
+def _daily_swing_pct(root: Path, market: str, ticker: str, asof: str):
+    """Typical daily price move (%) over the 20 sessions up to asof
+    (the caller passes the ADMISSION date, so the value is frozen).
+
+    CEO 2026-12-04 · "which 1-2 of today's NEW do I buy?". The
+    pre-registered pick_selector_study found the calmest NEW names (lowest
+    20-day volatility of daily returns) beat the day's average in both
+    markets, so the workbook shows it beside the ticker. Bars dated after
+    asof are never read, so a rebuild prints the same number.
+    """
+    try:
+        import pandas as pd
+        from backend.research._paths import price_parquet_path
+        p = price_parquet_path(root, market, str(ticker).upper())
+        if not p or not p.exists():
+            return None
+        c = pd.read_parquet(p, columns=["close"])["close"]
+        c.index = pd.to_datetime(c.index)
+        c = c[c.index <= pd.to_datetime(asof).normalize()].dropna()
+        if len(c) <= SWING_DAYS:
+            return None
+        return round(float(c.pct_change().iloc[-SWING_DAYS:].std() * 100), 2)
+    except Exception:
+        return None
+
+
 def compute(root: Path, market: str, asof: str) -> dict:
     """Build the canonical lifecycle dataset for one market."""
     from scripts.build_aegis_3sheet_workbook import (
@@ -572,6 +601,13 @@ def compute(root: Path, market: str, asof: str) -> dict:
             "entry_date": o.created_date or "",
             "entry_price": _num(entry, 2), "current_price": curr_shown,
             "pnl_pct": pnl, "confidence_pct": _conf(o),
+            # CEO 2026-12-04: Entry Swing % is FROZEN at admission (the value
+            # the NEW row was chosen on); Daily Swing % moves every day, so
+            # the change from entry to exit can be followed.
+            "entry_swing_pct": _daily_swing_pct(root, m, o.ticker,
+                                                o.created_date or close_date or asof),
+            "daily_swing_pct": _daily_swing_pct(root, m, o.ticker,
+                                                close_date or asof),
             "stop": stop, "stop_basis": basis, "stop_state": stop_state,
             "dist_to_stop_pct": dist, "max_loss_if_stop_pct": worst,
             "target": _num(target, 2),
@@ -904,6 +940,9 @@ def compute(root: Path, market: str, asof: str) -> dict:
     from backend.risk import pick_priority as _pick_priority
 
     _pick_priority.rank(root, m, current)
+    # CEO 2026-12-04 · every held row keeps the decision frozen on its NEW
+    # day (Pick Decision column), so the sheet history can be tracked.
+    _pick_priority.carry_forward(root, m, current)
 
     if m == "india" and _md_asof:
         from backend.ingest.ticker_health import resolve_alias

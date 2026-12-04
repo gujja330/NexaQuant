@@ -289,6 +289,11 @@ def main() -> int:
             ready = run_stage(f"quality-study:{market}", [
                 "-m", "backend.research.quality_flag_study", "--market", market,
             ], cwd=cwd, ready=ready)
+            # CEO 2026-12-04 · "which 1-2 of today's NEW to buy": pre-registered
+            # selector study, re-judged daily as entries mature (research only).
+            ready = run_stage(f"pick-selector:{market}", [
+                "-m", "backend.research.pick_selector_study", "--market", market,
+            ], cwd=cwd, ready=ready)
             if market == "usa":
                 # CEO 2026-12-04 · S&P 400 mid-cap shadow, phase 1: collect
                 # and screen only; scoring waits for India's Nifty 500 verdict.

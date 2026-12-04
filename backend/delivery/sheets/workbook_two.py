@@ -66,11 +66,17 @@ def _style_pnl_text(cell):
 #
 #   "Current Price"   -> "Last Price"        (it is the last close, not a live quote)
 #   "Dist to Stop %"  -> "Stop Distance %"
+# CEO 2026-12-04 ("override" approved in chat: "goahead and do it for both
+# countries"): `Daily Swing %` and `Confidence %` sit right after Ticker so
+# the NEW rows can be compared at a glance. Daily Swing % = typical daily
+# move over 20 sessions; pick_selector_study found the two calmest NEW
+# names beat the day's average in both markets.
 CURRENT_COLUMNS_R2 = [
-    "Market", "Ticker", "Engine", "Action", "Admission Status",
+    "Market", "Ticker", "Pick Decision", "Entry Swing %", "Daily Swing %",
+    "Confidence %", "Engine", "Action", "Admission Status",
     "Entry Date", "Days Held", "Entry Price", "Last Price",
     "Market Data As-of",
-    "P&L %", "Confidence %", "Sector", "Current Market Cap",
+    "P&L %", "Sector", "Current Market Cap",
     "Market Cap As-of", "Size",
     "Stop", "Stop State", "Stop Distance %", "Max Loss if Stop %",
     "Target", "Position ID", "Reason",
@@ -510,7 +516,45 @@ def emit_current(wb, d: dict):
     # overwrites the first, and a stale-data warning silently replaced by
     # an R3 banner is exactly the kind of quiet loss this sheet exists to
     # prevent. If a third message ever needs row 6, add it to this list.
-    _row6 = []
+    # CEO 2026-12-04 · the pick rule is stated FIRST on row 6 so it is read
+    # before anything else (pick_selector_study, both markets).
+    _pick_rule = ("👉 HOW TO PICK FROM NEW · ALWAYS BUY TWO: among rows with "
+                  "Action = NEW, buy the two whose Pick Decision says BUY. "
+                  "HOW IT IS DECIDED: NEW rows are ranked by Entry Swing % "
+                  "(smaller = better) and Confidence % (higher = better) "
+                  "with equal weight; the two best are BUY; on a tie the "
+                  "smaller Entry Swing % wins. Pick "
+                  "Decision is fixed on the NEW day and stays on the row, "
+                  "so you can check later how each BUY and SKIP did. "
+                  "WHY: low swing + high confidence was best (India +2.7, "
+                  "USA +1.6 pts vs the day's new picks); low swing + LOW "
+                  "confidence was only average (India -0.5, USA -0.1) - so "
+                  "low swing alone is not enough; high swing + low "
+                  "confidence was worst (India -2.3, USA -2.5). The combined "
+                  "rank beat buying all NEW over 20 trading days by +2.5 pts "
+                  "(India, 5 of 5 periods) and +2.4 pts (USA, 5 of 5 - but in "
+                  "USA the gain came after day 10, so give it time). "
+                  "Pick Rank and Pick Group columns show this for every row, "
+                  "fixed on its NEW day. "
+                  + (
+                  "ENTRY RANGE: Entry Swing % up to 2.0% - SKIP any NEW row "
+                  "above 2.0% (in-range +1.6% vs +0.2% over 20 days, ahead "
+                  "in 5 of 5 periods). Buy two whenever two are within "
+                  "range; if only one is, buy that one; if none, buy nothing "
+                  "today. EXIT: Stop and Target only. Daily Swing % is for "
+                  "watching - in India a rising swing came BEFORE gains, so "
+                  "do not sell on it. "
+                  if str(d.get("market", "")).lower() == "india" else
+                  "ENTRY RANGE: prefer Entry Swing % up to 2.0% (above 2.0% "
+                  "averaged -0.9% vs +1.6%, but not in every period - a "
+                  "preference, not a hard rule). EXIT WARNING: when Daily "
+                  "Swing % reaches 1.5 x Entry Swing % (e.g. entry 1.2 -> "
+                  "1.8), REVIEW the position - such stocks did about 0.5% "
+                  "worse over the next 10 days in 4 of 5 periods. Stop and "
+                  "Target still decide the exit. ")
+                  + "Based on about 20 days per market; re-checked daily "
+                  "(reports/research/pick_selector_study_<market>.json).")
+    _row6 = [_pick_rule]
     _st = d.get("stale_inputs") or []
     if _st:
         _row6.append("⛔ STALE INPUT · %s · CURRENT is built on decisions "
@@ -532,6 +576,20 @@ def emit_current(wb, d: dict):
         "and explicit authorisation. %d candidate(s) reviewed today."
         % _n_r3)
     _sub(ws, "   ||   ".join(_row6), n, 6)
+    # CEO 2026-12-04 · the pick rule is BOLD and highlighted; the rest of
+    # row 6 keeps its normal style. Same text, only the styling differs.
+    try:
+        from openpyxl.cell.rich_text import CellRichText, TextBlock
+        from openpyxl.cell.text import InlineFont
+        from openpyxl.styles import PatternFill
+        _rest = "   ||   ".join(_row6[1:])
+        ws.cell(6, 1).value = CellRichText(
+            TextBlock(InlineFont(b=True, color="FF991B1B", sz=12), _pick_rule),
+            *(["   ||   " + _rest] if _rest else []))
+        ws.cell(6, 1).fill = PatternFill("solid", fgColor="FFFEF3C7")
+        ws.row_dimensions[6].height = 30
+    except Exception:
+        pass                      # older openpyxl · plain text stays
     _header(ws, columns, 7)
     if decision_layout:
         for i, width in enumerate((27, 31, 19, 20, 17, 20, 25, 17, 17, 32, 19, 20, 43), len(CURRENT_COLUMNS) + 1):
@@ -541,17 +599,28 @@ def emit_current(wb, d: dict):
     # unchanged - this is display only, so a reader can still compute on
     # the cell.
     _cap_col = CURRENT_COLUMNS.index("Current Market Cap") + 1
-    for i, w in enumerate([9, 12, 10, 10,
+    for i, w in enumerate([9, 12,
+                           44,          # Pick Decision
+                           11, 11, 12,  # Entry Swing % · Daily Swing % · Confidence %
+                           10, 10,
                            40,          # R3 SHADOW · beside Action
                            20, 12,
                            10,          # Days Held · beside Entry Date
-                           12, 13, 17, 10, 22,
+                           12, 13, 17, 10,
                            20, 18, 16, 8, 12, 13, 15, 17, 12, 30, 50], 1):
         ws.column_dimensions[get_column_letter(i)].width = w
     r = 8
     for row in rows:
         _write_row(ws, [
-            row.get("market"), row.get("ticker"), row.get("engine"),
+            row.get("market"), row.get("ticker"),
+            _fmt(row.get("pick_decision"), "NOT RANKED"),
+            _fmt(row.get("entry_swing_pct")),
+            _fmt(row.get("daily_swing_pct")),
+            # A bare em-dash on a confidence cell reads as a rendering
+            # gap. Where the registry genuinely holds no entry score the
+            # cell says so instead of leaving the reader to guess.
+            _fmt(row.get("confidence_pct"), "Historical score unavailable"),
+            row.get("engine"),
             row.get("action"),
             # ── R3 SHADOW · beside Action, never above it ──────────────
             *r3_cells(_r3.get(str(row.get("ticker") or "").upper()),
@@ -562,10 +631,6 @@ def emit_current(wb, d: dict):
             _fmt(row.get("entry_price")), _fmt(row.get("current_price")),
             _fmt(row.get("market_data_asof"), "UNAVAILABLE"),
             _fmt(row.get("pnl_pct")),
-            # A bare em-dash on a confidence cell reads as a rendering
-            # gap. Where the registry genuinely holds no entry score the
-            # cell says so instead of leaving the reader to guess.
-            _fmt(row.get("confidence_pct"), "Historical score unavailable"),
             _fmt(row.get("sector"), "NOT_AVAILABLE"),
             # Market cap is supplied by the canonical dated source.
             _fmt(row.get("market_cap"), "MARKET_CAP_UNAVAILABLE"),
@@ -614,6 +679,17 @@ def emit_current(wb, d: dict):
         *(["Percent-based columns show decimal values in percentage points. A value of 2.50 means 2.50%."] if decision_layout else []),
         *(["Admission Date records when AEGIS registered the episode. Entry Price Basis describes "
            "the reference used for AEGIS P&L. Consult broker records for executed fills."] if decision_layout else []),
+        "Entry Swing % · the stock's typical daily price move over the 20 "
+        "sessions up to its Admission Date. FROZEN: the value a NEW row was "
+        "chosen on never changes. Daily Swing % · the same measure over the "
+        "latest 20 sessions, updated every day, so the change from entry to "
+        "exit is visible (Stop and Target decide exits; see the note at the "
+        "top for this market's ranges). Buy TWO of the day's NEW rows: rank "
+        "them by Entry Swing % (smallest = 1) and by Confidence % (highest = "
+        "1), add the ranks, take the two lowest totals - this beat the day's "
+        "average in both "
+        "markets historically "
+        "(reports/research/pick_selector_study_<market>.json).",
         "Stop distance % · the DOWNSIDE from the current price to the "
         "stop. It is not a profit target and no target is implied by it.",
         "Target · withheld (—) when the stored target sits at or below the "

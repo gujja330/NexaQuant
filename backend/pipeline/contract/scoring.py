@@ -121,6 +121,24 @@ def _cooling(root: Path, market: str) -> dict:
     return out
 
 
+def _no_repeat_bans(root: Path, market: str) -> set:
+    """Tickers the renderer deliberately never re-admits after a real exit.
+
+    The operator's "no repeats" rule (detail_xlsx._load_exited_set) keeps
+    a genuine, really-exited position (orphan-ban class A/C) out of the
+    registry for good. On 2026-12-04 production called SMCI BUY - held
+    2026-09-08..11-07 and exited - and the gate called it lost although
+    the renderer had withheld it on purpose. Like cooling, a ban is
+    ACCOUNTED FOR, not lost.
+    """
+    try:
+        from backend.delivery.telegram.detail_xlsx import _load_exited_set
+        return {_norm(tk) for rt, tk in _load_exited_set(Path(root), market)
+                if str(rt).upper() == "R2"}
+    except Exception:
+        return set()
+
+
 def _today() -> str:
     from datetime import date
     return date.today().isoformat()
@@ -289,9 +307,14 @@ def check_decision_ready(ctx: RunContext) -> StageContract:
     # candidate, and that still blocks.
     prod_buys = _production_buys(root, m)
     cooling = _cooling(root, m)
+    banned = (_no_repeat_bans(root, m)
+              if any(t in prod_buys and t not in cooling for t in defects)
+              else set())
     truly_lost = sorted(t for t in defects
-                        if t in prod_buys and t not in cooling)
+                        if t in prod_buys and t not in cooling
+                        and t not in banned)
     c.detail["cooling"] = {t: cooling[t] for t in defects if t in cooling}
+    c.detail["no_repeat_ban"] = sorted(t for t in defects if t in banned)
     c.detail["shadow_production_divergence"] = sorted(
         set(defects) - set(truly_lost))
     c.detail["production_buy_count"] = len(prod_buys)

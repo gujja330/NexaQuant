@@ -367,7 +367,13 @@ def annotate(root: Path, market: str, asof: str, rows: list) -> dict:
                "dynamic_params": {k: dcfg.get(k) for k in ("enabled", "h", "k_sl", "k_tp")},
                "n_views": len(views), "flagged": flagged,
                "generated_utc": datetime.now(timezone.utc).isoformat(timespec="seconds")}
-        p = Path(root) / "reports" / "context" / ("exit_advisory_%s.json" % m)
+        # CEO 2026-12-04 · honour AEGIS_OUT_ROOT like the canonical lifecycle
+        # artifact: tests regenerate the lifecycle with output redirected, and
+        # this audit was still written into the LIVE reports/context - which
+        # made a concurrent India run refuse to publish ("production changed
+        # during staging: reports/context/exit_advisory_india.json").
+        from backend.shared.out_root import resolved_out_root
+        p = resolved_out_root(root) / "reports" / "context" / ("exit_advisory_%s.json" % m)
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(json.dumps(out, indent=2, default=str), encoding="utf-8")
         return out
